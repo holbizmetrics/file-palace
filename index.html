@@ -123,6 +123,14 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 #ib pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#d8f5d0}
 #ib .md{max-width:68ch;margin:0 auto}#ib .md h1,#ib .md h2,#ib .md h3{line-height:1.2;margin:1em 0 .4em}
 #ib .md code{font-family:"JetBrains Mono",monospace;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
+#ib .docbar{display:flex;gap:6px;justify-content:flex-end;margin:-6px 0 10px}#ib .docbar .readbtn{margin-right:auto}#ib .md .reading{background:rgba(224,177,85,.16);outline:2px solid rgba(224,177,85,.55);outline-offset:3px;border-radius:4px}
+#ib .docbar button{min-height:34px;padding:4px 12px;font-size:13px}
+#ib .md{line-height:1.6;overflow-wrap:break-word}#ib .md table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;margin:12px 0;font-size:14px}
+#ib .md th,#ib .md td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}#ib .md th{background:rgba(255,255,255,.06)}#ib .md tr:nth-child(2n) td{background:rgba(255,255,255,.025)}
+#ib .md blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid #e0b155;color:var(--dim)}#ib .md hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+#ib .md pre{background:#0d1117;padding:12px 14px;border-radius:8px;overflow-x:auto;white-space:pre}#ib .md pre code{background:none;padding:0;color:#e6edf3}
+#ib .md a{color:#ffd27a}#ib .md img{max-width:100%}#ib .md .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}#ib .md .footnotes{border-top:1px solid var(--line);margin-top:24px;font-size:14px;color:var(--dim)}
+#ib .md sup.fnref a{text-decoration:none;padding:0 2px}#ib .md input[type=checkbox]{margin-right:6px}#ib pre code.hljs{background:none;padding:0}
 #pnav{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:12px}
 </style>
 <div class="ov" id="insp" role="dialog" aria-labelledby="iname">
@@ -576,6 +584,76 @@ const insp=$('#insp'),ib=$('#ib');
 function mdHtml(t){return esc(t).split(/\n{2,}/).map(b=>{const m=b.match(/^(#{1,3})\s+(.*)/);if(m)return`<h${m[1].length}>${m[2]}</h${m[1].length}>`;
   if(/^[-*] /m.test(b))return'<ul>'+b.split('\n').map(l=>`<li>${l.replace(/^[-*]\s+/,'')}</li>`).join('')+'</ul>';return`<p>${b.replace(/\n/g,'<br>')}</p>`}).join('')
   .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>')}
+
+/* ---------- rich documents: Markdown (tables, maths, footnotes, code) and highlighted code ---------- */
+const CDN='./vendor/',DOCLIB={marked:CDN+'marked@12.0.2/marked.min.js',purify:CDN+'dompurify@3.1.6/dist/purify.min.js',katex:CDN+'katex@0.16.11/dist/katex.min.js',katexCss:CDN+'katex@0.16.11/dist/katex.min.css',hljs:CDN+'@highlightjs/cdn-assets@11.9.0/highlight.min.js',hljsCss:CDN+'@highlightjs/cdn-assets@11.9.0/styles/github-dark.min.css'};
+const libP={};
+const addScript=src=>libP[src]??=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete libP[src];rej(new Error('could not load '+src.split('/').pop()))};document.head.appendChild(s)});
+const addCss=href=>{if(!document.querySelector(`link[data-lib="${href}"]`)){const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.dataset.lib=href;document.head.appendChild(l)}};
+const docLibs=()=>Promise.all([addScript(DOCLIB.marked),addScript(DOCLIB.purify),addScript(DOCLIB.katex)]).then(()=>{addCss(DOCLIB.katexCss)});
+const hlLib=()=>addScript(DOCLIB.hljs).then(()=>{addCss(DOCLIB.hljsCss);return window.hljs});
+let docView='rich';
+function addReadBtn(bar,box){if(!canSpeak())return;const b=document.createElement('button');b.textContent='Read aloud';b.className='readbtn';b.onclick=()=>{if(reading)stopReading();else startReading(box,b)};bar.prepend(b)}
+function docBar(render){const bar=document.createElement('div');bar.className='docbar';
+  for(const[k,label]of[['rich','Formatted'],['raw','Raw']]){const b=document.createElement('button');b.textContent=label;if(docView===k)b.className='pri';b.setAttribute('aria-pressed',docView===k);
+    b.onclick=()=>{if(docView===k)return;docView=k;render()};bar.append(b)}return bar}
+function mdRich(t){
+  const codes=[];t=t.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$|`[^`\n]+`/gm,m=>{codes.push(m);return`\u0001${codes.length-1}\u0001`});
+  const maths=[];const keep=(tex,display)=>{maths.push({tex,display});return`MATHPH${maths.length-1}X`};
+  t=t.replace(/\$\$([\s\S]+?)\$\$/g,(m,a)=>keep(a,true)).replace(/\\\[([\s\S]+?)\\\]/g,(m,a)=>keep(a,true)).replace(/\\\(([\s\S]+?)\\\)/g,(m,a)=>keep(a,false))
+   .replace(/(^|[^\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])/g,(m,pre,a)=>pre+keep(a,false));
+  const notes=new Map();t=t.replace(/^\[\^([^\]\s]+)\]:[ \t]*(.*(?:\n(?:[ \t]{2,}|\t).*)*)/gm,(m,id,body)=>{notes.set(id,body.replace(/\n\s+/g,' '));return''});
+  const order=[];t=t.replace(/\[\^([^\]\s]+)\](?!:)/g,(m,id)=>{if(!notes.has(id))return m;let i=order.indexOf(id);if(i<0){order.push(id);i=order.length-1}return`<sup class="fnref"><a href="#fn:${i+1}" data-fn="${i+1}">${i+1}</a></sup>`});
+  if(order.length)t+='\n\n<section class="footnotes">\n\n'+order.map((id,i)=>`${i+1}. <span id="fn-${i+1}"></span>${notes.get(id)}`).join('\n')+'\n\n</section>\n';
+  t=t.replace(/\u0001(\d+)\u0001/g,(m,i)=>codes[+i]);
+  let html=window.marked.parse(t,{gfm:true,breaks:false});
+  html=window.DOMPurify.sanitize(html,{FORBID_TAGS:['style','form','input','button','iframe','object','embed'],FORBID_ATTR:['style']});
+  {const tp=document.createElement('template');tp.innerHTML=html;tp.content.querySelectorAll('img[src]').forEach(im=>{const v=im.getAttribute('src');if(!/^(https?:|data:)/i.test(v)){im.dataset.src=v;im.removeAttribute('src')}});html=tp.innerHTML}
+  return html.replace(/MATHPH(\d+)X/g,(m,i)=>{const q=maths[+i];try{return window.katex.renderToString(q.tex,{displayMode:q.display,throwOnError:false,trust:false,output:'htmlAndMathml'})}catch(e){return esc(q.tex)}})}
+async function nodeAtRel(from,rel){let p=decodeURIComponent(rel.split('#')[0].split('?')[0]);if(!p)return null;let d=p.startsWith('/')?root:from;
+  for(const seg of p.split('/')){if(!seg||seg==='.')continue;if(seg==='..'){d=d&&d.parent;continue}if(d&&d.kind==='dir'&&d.lazy&&!d.children){try{await d.lazy()}catch(e){return null}}if(!d||d.kind!=='dir'||!d.children)return null;d=d.children.find(c=>c.name===seg)||d.children.find(c=>c.name.toLowerCase()===seg.toLowerCase());}
+  return d||null}
+async function openNode(n){if(!n)return;if(n.kind==='dir'){closeInsp();go(n);return}closeInsp();
+  if(n.parent!==room.dir)await go(n.parent);const it=room.items.find(i=>i.node===n);if(it)inspect(it);else startThread(n)}
+function wireDoc(box,n){
+  box.querySelectorAll('img[data-src]').forEach(async im=>{const src=im.dataset.src;const t=await nodeAtRel(n.parent,src);if(t&&t.file)im.src=urlOf(t.file);else{im.removeAttribute('src');im.alt='(picture not in this palace: '+src+')'}});
+  box.addEventListener('click',async e=>{const a=e.target.closest('a');if(!a)return;const href=a.getAttribute('href')||'';e.preventDefault();
+    if(a.dataset.fn||href.startsWith('#fn')){const i=a.dataset.fn||href.slice(4);const t=box.querySelector('#fn-'+i);if(t)t.closest('li').scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});return}
+    if(href.startsWith('#')){const id=decodeURIComponent(href.slice(1)).toLowerCase();const h=[...box.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(x=>slug(x.textContent)===id);if(h)h.scrollIntoView({behavior:calm?'auto':'smooth'});return}
+    if(/^(https?:|mailto:)/i.test(href)){window.open(href,'_blank','noopener');return}
+    const t=await nodeAtRel(n.parent,href);if(t)openNode(t);else toast('That file is not in this palace: '+href)})}
+const slug=s=>s.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/\s+/g,'-');
+/* read aloud, with the browser's own speech (nothing leaves the device) */
+let reading=null;const canSpeak=()=>'speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined';
+function stopReading(){if(!reading)return;const r=reading;reading=null;try{speechSynthesis.cancel()}catch(e){}r.cur&&r.cur.classList.remove('reading');if(r.btn){r.btn.textContent='Read aloud';r.btn.classList.remove('pri')}}
+const TEXW={alpha:'alpha',beta:'beta',gamma:'gamma',delta:'delta',epsilon:'epsilon',zeta:'zeta',eta:'eta',theta:'theta',lambda:'lambda',mu:'mu',pi:'pi',rho:'rho',sigma:'sigma',tau:'tau',phi:'phi',chi:'chi',psi:'psi',omega:'omega',Gamma:'Gamma',Delta:'Delta',Lambda:'Lambda',Sigma:'Sigma',Pi:'Pi',Omega:'Omega',infty:'infinity',cdot:'times',times:'times',le:'less or equal',leq:'less or equal',ge:'greater or equal',geq:'greater or equal',ne:'not equal',neq:'not equal',approx:'approximately',in:'in',to:'to',rightarrow:'to',sum:'the sum of',prod:'the product of',int:'the integral of',lim:'the limit',log:'log',ln:'ln',sin:'sine',cos:'cosine',exp:'exp',mid:'divides',pm:'plus or minus',iff:'if and only if',mathbb:'',mathrm:'',text:'',left:'',right:'',quad:' ',langle:'',rangle:''};
+function texSay(t){let s=t;for(let i=0;i<4;i++)s=s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,' $1 over $2 ').replace(/\\sqrt\{([^{}]*)\}/g,' the square root of $1 ');
+  s=s.replace(/\^\{?2\}?(?![0-9])/g,' squared ').replace(/\^\{?3\}?(?![0-9])/g,' cubed ').replace(/\^\{([^{}]*)\}/g,' to the power $1 ').replace(/\^(\S)/g,' to the power $1 ').replace(/_\{([^{}]*)\}/g,' sub $1 ').replace(/_(\S)/g,' sub $1 ')
+   .replace(/\\([A-Za-z]+)/g,(m,w)=>' '+(w in TEXW?TEXW[w]:w)+' ').replace(/=/g,' equals ').replace(/\+/g,' plus ').replace(/(?<=\S\s*)-(?=\s*\S)/g,' minus ').replace(/</g,' less than ').replace(/>/g,' greater than ').replace(/[{}\\]/g,' ');
+  return s.replace(/\s+/g,' ').trim()}
+function speakText(el){const c=el.cloneNode(true);c.querySelectorAll('.katex').forEach(k=>{const a=k.querySelector('annotation');k.replaceWith(' '+(a?texSay(a.textContent):'a formula')+' ')});
+  c.querySelectorAll('sup.fnref').forEach(x=>x.remove());return(c.innerText||c.textContent).replace(/[|*_#`>]+/g,' ').replace(/\s+/g,' ').trim()}
+function readBlocks(box){const sel='h1,h2,h3,h4,h5,h6,p,li,tr,pre';const all=[...box.querySelectorAll(sel)];return all.filter(e=>!e.querySelector(sel)&&!e.closest('.footnotes'))}
+function startReading(box,btn){stopReading();const blocks=readBlocks(box);if(!blocks.length){toast('Nothing to read here.');return}
+  const r=reading={i:0,blocks,btn,cur:null};btn.textContent='Stop reading';btn.classList.add('pri');
+  const next=()=>{if(reading!==r)return;if(r.cur)r.cur.classList.remove('reading');if(r.i>=r.blocks.length){stopReading();return}
+    const el=r.blocks[r.i++];let text=el.tagName==='PRE'?'Code block, skipped.':speakText(el);if(!text){next();return}
+    r.cur=el;el.classList.add('reading');el.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});
+    const u=new SpeechSynthesisUtterance(text.slice(0,1500));u.lang=document.documentElement.lang||navigator.language||'en';u.rate=1;u.onend=next;u.onerror=e=>{if(reading===r&&e.error!=='interrupted'&&e.error!=='canceled')next()};speechSynthesis.speak(u)};
+  try{speechSynthesis.cancel()}catch(e){}next()}
+async function showMd(t,n){const draw=async()=>{stopReading();ib.innerHTML='';const bar=docBar(draw);ib.append(bar);
+  if(docView==='raw'){const pre=document.createElement('pre');pre.textContent=t||'(empty file)';ib.append(pre);return}
+  const box=document.createElement('div');box.className='md';ib.append(box);
+  try{await docLibs();box.innerHTML=mdRich(t);box.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h=>h.id='h-'+slug(h.textContent));
+    if(box.querySelector('pre code'))hlLib().then(h=>box.querySelectorAll('pre code').forEach(c=>{try{h.highlightElement(c)}catch(e){}})).catch(()=>{});
+    wireDoc(box,n);addReadBtn(bar,box)}
+  catch(e){box.innerHTML=mdHtml(t);addReadBtn(bar,box);const p=document.createElement('p');p.className='small';p.textContent='Showing a simple version: the document tools could not load ('+(e.message||e)+').';box.prepend(p)}};
+  await draw()}
+const LANG={js:'javascript',mjs:'javascript',cjs:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',py:'python',rb:'ruby',rs:'rust',go:'go',c:'c',h:'c',cpp:'cpp',hpp:'cpp',cc:'cpp',cs:'csharp',java:'java',kt:'kotlin',swift:'swift',php:'php',sh:'bash',bash:'bash',zsh:'bash',ps1:'powershell',json:'json',yml:'yaml',yaml:'yaml',toml:'ini',ini:'ini',xml:'xml',html:'xml',htm:'xml',svg:'xml',css:'css',scss:'scss',sql:'sql',lua:'lua',asm:'x86asm',s:'x86asm',r:'r',m:'objectivec',tex:'latex',dockerfile:'dockerfile',makefile:'makefile'};
+async function showCode(t,n){const draw=async()=>{ib.innerHTML='';ib.append(docBar(draw));const pre=document.createElement('pre'),code=document.createElement('code');code.textContent=t||'(empty file)';pre.append(code);ib.append(pre);
+  if(docView==='raw'||!t||t.length>200000)return;const ext=n.name.split('.').pop().toLowerCase(),lang=LANG[ext]||(n.name.toLowerCase()==='dockerfile'?'dockerfile':null);
+  try{const h=await hlLib();if(lang&&h.getLanguage(lang))code.innerHTML=h.highlight(t,{language:lang,ignoreIllegals:true}).value;else code.innerHTML=h.highlightAuto(t).value;code.classList.add('hljs')}catch(e){}};
+  await draw()}
 async function inspect(it){
   const n=it.node,f=n.file;bumpOpen(n);$('#iname').textContent=n.name;
   $('#imeta').textContent=`${LABEL[it.kind]} · ${fmt(f.size)}${f.lastModified?' · modified '+new Date(f.lastModified).toLocaleDateString():''} · ${pathOf(n.parent).map(d=>d.name).join(' / ')}`;
@@ -590,7 +668,7 @@ async function inspect(it){
     else if(it.kind==='secret'&&!it.revealed){ib.innerHTML='<p>This file looks like it could hold passwords or keys, so its contents stay sealed on the wall and here. That keeps them out of screenshots and screen shares.</p><p><button id="reveal">Reveal on this screen</button></p>';
       $('#reveal').onclick=()=>{it.revealed=true;inspect(it).finally(()=>{it.revealed=false})}}
     else if(['md','text','code','sticky','secret'].includes(it.kind)){const t=await f.slice(0,400000).text();
-      if(it.kind==='md')ib.innerHTML=`<div class="md">${mdHtml(t)}</div>`;else{ib.innerHTML='<pre></pre>';ib.firstChild.textContent=t||'(empty file)'}
+      if(it.kind==='md')await showMd(t,n);else if(it.kind==='code')await showCode(t,n);else{ib.innerHTML='<pre></pre>';ib.firstChild.textContent=t||'(empty file)'}
       const deps=await depsOf(n).catch(()=>[]);dupBox(n);if(deps.length){const box=document.createElement('div');box.style.cssText='border-top:1px solid var(--line);margin-top:16px;padding-top:12px';
         const h=document.createElement('p');h.className='small';h.textContent=`Imports ${deps.length} file${deps.length===1?'':'s'} in this palace:`;box.append(h);
         for(const d of deps){const b=document.createElement('button');b.style.margin='0 8px 8px 0';b.textContent='Follow to '+pathOf(d).slice(1).map(x=>x.name).join('/');b.onclick=()=>{closeInsp();startThread(d)};box.append(b)}ib.append(box)}}
@@ -602,7 +680,7 @@ async function inspect(it){
 function dupBox(n){if(!n._dup)return;const box=document.createElement('div');box.style.cssText='border-top:1px solid var(--line);margin-top:16px;padding-top:12px';const h=document.createElement('p');h.className='small';
   h.textContent=`Exactly the same bytes as ${n._dup.length-1} other file${n._dup.length>2?'s':''}${n._partial?' (checked by start, end and size)':''}:`;box.append(h);
   for(const d of n._dup)if(d!==n){const b=document.createElement('button');b.style.margin='0 8px 8px 0';b.textContent='Follow to '+pathOf(d).slice(1).map(x=>x.name).join('/');b.onclick=()=>{closeInsp();startThread(d)};box.append(b)}ib.append(box)}
-const closeInsp=()=>{insp.classList.remove('on');ib.innerHTML=''};
+const closeInsp=()=>{stopReading();insp.classList.remove('on');ib.innerHTML=''};
 $('#iclose').onclick=closeInsp;insp.addEventListener('click',e=>{if(e.target===insp)closeInsp()});
 
 /* ---------- the DJ hallway: every speaker plays, where you stand is the mix ---------- */
@@ -1238,7 +1316,7 @@ async function demoTree(){if(demoCache)return demoCache;toast('Painting the demo
   await pic('Downloads','meme-final-FINAL.png',4,8);add('Downloads',T('font.ttf','\0'.repeat(2000),'font/ttf'));
   add('Downloads',new File([R.children.find(c=>c.name==='Documents').children.find(c=>c.name==='palace-manual.pdf').file],'palace-manual (1).pdf',{type:'application/pdf'}));
   add('Downloads',new File([R.children.find(c=>c.name==='Pictures').children.find(c=>c.name==='blocks.png').file],'blocks-copy.png',{type:'image/png'}));
-  add('Research',T('orbits.md',`# Orbits\n\nNotes on sonifying planetary orbits.\n\n- Mercury: 88 days\n- Venus: 225 days\n- Earth: 365 days\n- Mars: 687 days\n\nIdea: map orbital period ratios to musical intervals.`));
+  add('Research',T('orbits.md',`# Orbits\n\nNotes on sonifying planetary orbits.[^1] See also [the prime list](primes.txt).\n\n| Planet | Period (days) | Ratio to Earth |\n|---|---:|---:|\n| Mercury | 88 | 0.24 |\n| Venus | 225 | 0.62 |\n| Earth | 365 | 1.00 |\n| Mars | 687 | 1.88 |\n\nKepler's third law ties period $T$ to the semi-major axis $a$:\n\n$$T^2 = \\frac{4\\pi^2}{G M} a^3$$\n\nIdea: map period ratios to musical intervals, so Venus against Earth is close to $8:13$.\n\n\`\`\`js\nconst ratio = venus / earth; // 0.615\nplayInterval(ratio);\n\`\`\`\n\n[^1]: Inspired by Kepler's Harmonices Mundi (1619).`));
   add('Research',makePdf('sorting-networks.pdf','Sorting networks: notes',['# Open question','How many comparators does a 13-input sorting network need?','','# Approach','Search plus a proof that fewer cannot work.']));
   add('Research',T('primes.txt','2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97\n'.repeat(6)));
   add('Archives',T('photos-2019.zip','PK'.repeat(4000),'application/zip'));add('Archives',T('old-projects.tar.gz','\x1f\x8b'.repeat(2500),'application/gzip'));add('Archives',T('mail-backup.zip','PK'.repeat(1600),'application/zip'));
@@ -1256,7 +1334,7 @@ async function demoTree(){if(demoCache)return demoCache;toast('Painting the demo
 (async()=>{try{await Promise.race([Promise.all(['600 30px Caveat','500 16px "JetBrains Mono"','600 46px Sora'].map(f=>document.fonts.load(f))),sleep(2500)])}catch(e){}
   root=await demoTree();buildRoom(root);pos.set(0,EYE,.2);scanDups(root).catch(e=>console.warn('dups',e))})();
 $('#demoBtn').onclick=()=>{ear();$('#intro').classList.remove('on');if(room&&!coached){coached=true;toast(coarse?'Walk into a door to enter it. Push the stick all the way to run. Tap the gold hint to open what you face.':'Walk into a door to enter it. Shift runs. Click things, or the gold hint, to open them.',5200)}};
-window.__fp={go2:(d,f)=>go(d,f),togglePin:n=>togglePin(n),pins:()=>pins(),timeSet:v=>timeSet(v),openTime2:()=>openTime2(),get timeT(){return timeT},openMap:()=>openMap(),get mapM(){return mapM},mapSelect:d=>mapSelect(d),mapGo:d=>mapGo(d),get mapExp(){return mapExp},mapRebuild:f=>mapRebuild(f),get storageKeys(){try{return Object.keys(localStorage).filter(k=>k.startsWith('fp:'))}catch(e){return[]}},recPrivate:v=>{privRec=v;if(v)privSweep();startRec()},scanDups:r=>scanDups(r),get dupState(){return dupState},get H(){return H},startRec:()=>startRec(),stopRec:()=>stopRec(),get replay(){return replay},get pipes(){return room&&room.pipes},stepInto:it=>stepInto(it),depsOf,setRoot:r=>setRoot(r),addFile,mkDir,startMix:()=>startMix(),get mixLevels(){return speakers().map(i=>i.node.name+':'+(i.mixLevel??-1).toFixed(2)).join(' ')},startThread:n=>startThread(n),get thread(){return thread},get focus(){return focus},go:d=>go(d),get room(){return room},get root(){return root},pos,setView:(y,p)=>{yaw=y;pitch=p},tap,pick};
+window.__fp={inspect:it=>inspect(it),get reading(){return reading&&{i:reading.i,n:reading.blocks.length,cur:reading.cur&&reading.cur.tagName+':'+reading.cur.textContent.slice(0,40)}},openNode:n=>openNode(n),go2:(d,f)=>go(d,f),togglePin:n=>togglePin(n),pins:()=>pins(),timeSet:v=>timeSet(v),openTime2:()=>openTime2(),get timeT(){return timeT},openMap:()=>openMap(),get mapM(){return mapM},mapSelect:d=>mapSelect(d),mapGo:d=>mapGo(d),get mapExp(){return mapExp},mapRebuild:f=>mapRebuild(f),get storageKeys(){try{return Object.keys(localStorage).filter(k=>k.startsWith('fp:'))}catch(e){return[]}},recPrivate:v=>{privRec=v;if(v)privSweep();startRec()},scanDups:r=>scanDups(r),get dupState(){return dupState},get H(){return H},startRec:()=>startRec(),stopRec:()=>stopRec(),get replay(){return replay},get pipes(){return room&&room.pipes},stepInto:it=>stepInto(it),depsOf,setRoot:r=>setRoot(r),addFile,mkDir,startMix:()=>startMix(),get mixLevels(){return speakers().map(i=>i.node.name+':'+(i.mixLevel??-1).toFixed(2)).join(' ')},startThread:n=>startThread(n),get thread(){return thread},get focus(){return focus},go:d=>go(d),get room(){return room},get root(){return root},pos,setView:(y,p)=>{yaw=y;pitch=p},tap,pick};
 }
 </script>
 </body>

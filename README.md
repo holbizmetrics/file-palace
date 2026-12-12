@@ -18,6 +18,8 @@ Open the page, press **Enter the demo palace**, or open a folder of your own. Ev
 - Labelled cables: imports, identical files, versions of the same document, and broken imports as sparking stubs
 - **Your study**: pin any file there (nothing on disk moves), plus a shelf of what you open most
 - A door by the entrance you may not have noticed
+- Documents read properly: Markdown tables, maths (KaTeX), footnotes and highlighted code, with a Formatted / Raw switch; links to other files open them, and inside the git time corridor they stay in the same commit
+- **Read aloud**: the browser's own speech reads a document to you, paragraph by paragraph, saying formulas in words
 
 ## Controls
 
