@@ -844,7 +844,7 @@ function miniBuild(rootD,{expanded=new Set(),cur=null,route=null,hits=null}={}){
   const link=(pb,b,f)=>[pb.px,pb.py-.02,pb.pz+pb.len/2-f*pb.len,b.px,b.py+.02,b.pz+b.len/2];
   const pts=[],gold=[];for(const[d,b]of boxes){if(!d.parent||!boxes.has(d.parent))continue;const pb=boxes.get(d.parent),kids=sortKids(d.parent),i=Math.max(0,kids.indexOf(d)),f=(i+.5)/Math.max(1,kids.length);
     (curPath.has(d)&&curPath.has(d.parent)||routeSet.has(d)&&routeSet.has(d.parent)?gold:pts).push(...link(pb,b,f))}
-  const lines=(arr,col,op)=>{if(!arr.length)return;const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const ls=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));ls.userData.noHit=true;g.add(ls)};
+  const lines=(arr,col,op)=>{if(!arr.length)return;const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const ls=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));ls.userData.noHit=true;g.add(ls)};
   lines(pts,0x7fd6ff,.35);lines(gold,0xffd27a,.95);
   const trail=[];for(const d of visitedTrail)if(boxes.has(d)){const b=boxes.get(d);trail.push(new THREE.Vector3(b.px,b.py+.05,b.pz))}
   if(trail.length>1){const tl=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail),new THREE.LineDashedMaterial({color:0xfff2c0,dashSize:.03,gapSize:.02,transparent:true,opacity:.8}));tl.computeLineDistances();tl.userData.noHit=true;g.add(tl)}
