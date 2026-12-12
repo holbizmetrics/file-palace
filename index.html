@@ -45,6 +45,7 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
   <div id="acts">
     <button id="recBtn" aria-label="Record your tour">Rec</button>
     <button id="findBtn">Find</button>
+    <button id="mapBtn">Map</button>
     <label class="btn wide"><input type="file" id="pickDir" webkitdirectory multiple>Open folder</label>
     <button id="menuBtn" aria-label="Menu">Menu</button>
   </div>
@@ -53,6 +54,10 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 <style>
 #chip{position:fixed;top:66px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);z-index:5;font-size:14px;max-width:92vw}
 #chip.on,#thr.on,#mixc.on,#repc.on{display:flex}
+#timec{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(560px,92vw);display:none;flex-direction:column;gap:6px;padding:10px 14px;border-radius:16px;background:var(--glass);border:1px solid rgba(160,190,255,.45);z-index:5}
+#timec.on{display:flex}#timeTop{display:flex;align-items:center;gap:10px}#timeTop b{flex:1;font-size:15px}
+#timeR,#repR{width:100%;accent-color:#a8c4ff;min-height:32px}
+@media(pointer:coarse){#timec{bottom:calc(170px + env(safe-area-inset-bottom))}}
 #repc{position:fixed;top:158px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--glass);border:1px solid rgba(160,190,255,.45);z-index:5;font-size:14px;max-width:94vw}#repc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#repc i{width:8px;height:8px;border-radius:50%;background:#a8c4ff;flex:none}
 #mixc{position:fixed;top:158px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--line);z-index:5;font-size:14px;max-width:92vw;white-space:nowrap}#mixc i{width:8px;height:8px;border-radius:50%;background:#7fd1c8;flex:none}
 #thr{position:fixed;top:112px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:var(--glass);border:1px solid rgba(240,192,96,.55);z-index:5;font-size:14px;max-width:92vw}#thr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#thr i{width:8px;height:8px;border-radius:50%;background:#f0c060;flex:none}#chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -67,10 +72,12 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(224,177,85,.55);border:1px solid rgba(255,230,190,.5)}
 @media(pointer:coarse){#joy{display:block}#hint{left:auto;right:16px;transform:none;max-width:calc(100vw - 190px)}}
 </style>
-<div id="repc" role="status"><i></i><span id="repTxt">History</span><button id="repBtn" class="pri" style="min-height:34px;padding:0 12px">Replay history</button></div>
+<div id="repc" role="status"><i></i><span id="repTxt">History</span><input id="repR" type="range" min="0" max="0" value="0" aria-label="Scrub through commits" style="width:110px;display:none"><button id="repBtn" class="pri" style="min-height:34px;padding:0 12px">Replay history</button></div>
+<div id="timec" role="group" aria-label="Time slider"><div id="timeTop"><b id="timeTxt"></b><button id="timeOff" style="min-height:34px;padding:0 12px">Back to today</button></div>
+  <input id="timeR" type="range" min="0" max="1000" value="1000" aria-label="Travel back in time"><small id="timeSub" class="small"></small></div>
 <div id="mixc" role="status"><i></i><span id="mixTxt">Speakers in this hall</span><button id="mixBtn" class="pri" style="min-height:34px;padding:0 12px">Mix with your feet</button></div>
 <div id="thr" role="status"><i></i><span id="thrTxt"></span><button id="cutBtn" style="min-height:34px;padding:0 12px">Cut</button></div>
-<div id="chip" role="status"><i></i><span id="chipTxt"></span><button id="stopBtn" style="min-height:34px;padding:0 12px">Stop</button></div>
+<div id="chip" role="status"><i></i><span id="chipTxt"></span><button id="pinPlayBtn" style="min-height:34px;padding:0 12px">Pin</button><button id="stopBtn" style="min-height:34px;padding:0 12px">Stop</button></div>
 <button id="hint" type="button"></button>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
@@ -143,6 +150,26 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
   </div>
 </div>
 
+<style>
+#mapdlg{padding:10px}
+#mapbox{position:relative;width:min(1100px,100%);height:min(760px,100%);background:#0b0f16;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+#mapcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#mapTop{position:absolute;top:10px;left:14px;right:10px;display:flex;align-items:center;gap:10px}
+#mapTop h2{margin:0;font-size:20px;flex:1}#mapTop .small{margin:0}
+#mapcard{position:absolute;left:12px;right:12px;bottom:12px;max-width:520px;background:rgba(18,15,12,.86);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+#mapcard h3{margin:0 0 4px;font-size:18px;overflow-wrap:anywhere}#mapcard p{margin:0 0 10px;color:var(--dim);font-size:14px}
+#mapcard .row{margin:0}
+#maptip{position:absolute;pointer-events:none;padding:4px 8px;border-radius:8px;background:rgba(18,15,12,.9);font-size:13px;display:none;white-space:nowrap}
+</style>
+<div class="ov" id="mapdlg" role="dialog" aria-labelledby="mapT">
+  <div id="mapbox">
+    <canvas id="mapcv"></canvas>
+    <div id="mapTop"><h2 id="mapT">Map of the palace</h2><button id="mapClose">Close</button></div>
+    <div id="maptip"></div>
+    <div id="mapcard"></div>
+  </div>
+</div>
+
 <div class="ov" id="recdlg" role="dialog" aria-labelledby="recT">
   <div class="card">
     <h1 id="recT" style="font-size:30px">Record your tour</h1>
@@ -161,7 +188,7 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
       <label class="btn"><input type="file" id="pickDir3" webkitdirectory multiple>Open a folder</label>
       <label class="btn"><input type="file" id="pickFiles2" multiple>Pick files</label>
     </div>
-    <div class="row" style="margin-top:0"><button id="resortBtn">Re-sort this hallway A to Z</button><button id="forgetBtn">Forget my footsteps</button></div>
+    <div class="row" style="margin-top:0"><button id="timeBtn">Time slider</button><button id="resortBtn">Re-sort this hallway A to Z</button><button id="forgetBtn">Forget my footsteps</button></div>
     <label style="display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;margin-bottom:8px"><input type="checkbox" id="dustChk" style="width:22px;height:22px;accent-color:#e0b155"> Show dust and cobwebs on old files</label>
     <p class="small">Every file keeps its spot on the wall, so the palace stays the same when you add files. Spots and footsteps are kept only in this browser, as scrambled codes, never as names. Old files gather dust, your footsteps wear paths into the floors, and a .git folder opens into the project's history. node_modules, Trash and Downloads each look a little different.</p>
     <div class="row" style="margin-bottom:0"><button id="menuClose">Back to walking</button></div>
@@ -269,10 +296,32 @@ function wearAdd(rm,x,z,amt){const w=rm.wear;if(!w)return;const c0=Math.floor((x
   for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const c=c0+dc,r=r0+dr;if(c<0||c>=COLS||r<0||r>=w.rows)continue;const i=r*COLS+c;w.a[i]=Math.min(255,w.a[i]+amt*(dr||dc?.35:1))}w.dirty=true;w.unsaved=true}
 function wearSave(rm){const w=rm&&rm.wear;if(!w||!w.unsaved)return;w.unsaved=false;let s='';for(const v of w.a)s+=String.fromCharCode(Math.round(v));try{localStorage.setItem(w.k,btoa(s))}catch(e){}}
 function wearToward(it){if(!room||!room.wear||it.z===undefined||!it.side)return;for(let t=0;t<=1;t+=.08)wearAdd(room,it.side*2.4*t,it.z,5)}
-function themeOf(d){if(d.time||d.snap||d.replay)return'time';const n=d.name.toLowerCase();
+function themeOf(d){if(d.themeAs)return d.themeAs;if(d.time||d.snap||d.replay)return'time';const n=d.name.toLowerCase();
   if(n==='node_modules')return'backrooms';
   if(['trash','.trash','$recycle.bin','recycle bin','recycled','papierkorb','bin'].includes(n))return'basement';
-  if(['downloads','download','tmp','temp','desktop'].includes(n))return'messy';return'hall'}
+  if(['downloads','download','tmp','temp','desktop'].includes(n))return'messy';
+  if(/^(research|papers?|science|thesis|studies|astro|space|observatory|math(s|ematics)?)$/.test(n))return'observatory';
+  if(/^(archives?|backups?|old|vault)$/.test(n))return'vault';
+  const files=(d.children||[]).filter(c=>c.kind==='file'&&c.file);if(files.length<2)return'hall';
+  const cnt={};for(const f of files){const k=roomKind(f);cnt[k]=(cnt[k]||0)+1}
+  const [top,num]=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(num/files.length<.5)return'hall';
+  return{image:'gallery',code:'lab',audio:'studio',doc:'library',video:'cinema',archive:'vault'}[top]||'hall'}
+function roomKind(f){const k=kindOf(f);if(k==='image')return'image';if(k==='audio')return'audio';if(k==='video')return'video';
+  if(k==='code'||(k==='sticky'&&KIND[f.name.toLowerCase().split('.').pop()]==='code'))return'code';if(k==='pdf'||k==='md'||k==='text'||k==='sticky')return'doc';
+  if(/\.(zip|tar|gz|tgz|7z|rar|xz|bz2|iso|dmg)$/i.test(f.name))return'archive';return'other'}
+const TH={hall:{ceil:0x1d1915,light:'panel',lc:0xfff1d8,fog:0x0b0907,hc:0xfff2dc,hi:1.4,lamp:7,wain:1},
+  messy:{ceil:0x22211f,light:'bulb',lc:0xffe2b0,fog:0x0d0c0a,hc:0xfff0d8,hi:1.3,lamp:8,wain:0},
+  backrooms:{ceil:0xd8d2b0,light:'panel',lc:0xfdfbe8,fog:0x6b6033,hc:0xfff6c4,hi:2.3,lamp:7,far:34},
+  basement:{ceil:0x2a2927,light:'bulb',lc:0xffd79a,fog:0x050505,hc:0xfff2dc,hi:.25,lamp:12,near:4,far:16,every:8},
+  time:{ceil:0x1d1915,light:'panel',lc:0xfff1d8,fog:0x0b1222,hc:0xfff2dc,hi:1.4,lamp:7},
+  gallery:{ceil:0xf2efe9,light:'skylight',lc:0xffffff,fog:0x2c2a27,hc:0xffffff,hi:2.1,lamp:4,far:60},
+  lab:{ceil:0x0c1418,light:'strip',lc:0x6ff0ff,fog:0x04080a,hc:0xbfefff,hi:1.0,lamp:6},
+  studio:{ceil:0x141416,light:'spot',lc:0xffc58a,fog:0x09090b,hc:0xffd9a8,hi:.95,lamp:7},
+  library:{ceil:0x23160d,light:'chandelier',lc:0xffd18a,fog:0x110a05,hc:0xffd7a0,hi:1.25,lamp:7},
+  cinema:{ceil:0x0a0606,light:'aisle',lc:0xff8a5a,fog:0x040202,hc:0xff9a7a,hi:.55,lamp:6},
+  vault:{ceil:0x2a2d30,light:'bulb',lc:0xe8f0ff,fog:0x090a0b,hc:0xdde6ee,hi:.85,lamp:9,every:6},
+  observatory:{ceil:'stars',light:'none',lc:0xffffff,fog:0x03040a,hc:0x9fb4ff,hi:.75,lamp:8}};
+const THEMENAME={gallery:'Gallery',lab:'Computer lab',studio:'Recording studio',library:'Library',cinema:'Cinema',vault:'Vault',observatory:'Observatory',messy:'Warehouse',backrooms:'The Backrooms',basement:'Basement'};
 
 /* ---------- surfaces ---------- */
 function wallTex(theme,hue){return ctex(256,256,(g,w,h)=>{
@@ -282,12 +331,34 @@ function wallTex(theme,hue){return ctex(256,256,(g,w,h)=>{
   if(theme==='time'){g.fillStyle='#16233b';g.fillRect(0,0,w,h);g.strokeStyle='rgba(214,177,96,.35)';g.lineWidth=2;
     for(const[cx,cy]of[[64,64],[192,192]]){g.beginPath();g.arc(cx,cy,40,0,7);g.stroke();for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.moveTo(cx+Math.cos(a)*32,cy+Math.sin(a)*32);g.lineTo(cx+Math.cos(a)*38,cy+Math.sin(a)*38);g.stroke()}
       g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+14,cy-20);g.moveTo(cx,cy);g.lineTo(cx-4,cy+28);g.stroke()}return}
+  if(theme==='gallery'){g.fillStyle=`hsl(${hue},12%,90%)`;g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.03)';for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1);return}
+  if(theme==='lab'){g.fillStyle='#0f1a1f';g.fillRect(0,0,w,h);g.strokeStyle='rgba(80,220,240,.16)';g.lineWidth=2;for(let x=0;x<=w;x+=64)g.strokeRect(x+2,2,60,h-4);
+    const r=rng(hue);g.strokeStyle='rgba(110,240,255,.35)';g.lineWidth=1.5;for(let k=0;k<14;k++){let x=r()*w,y=r()*h;g.beginPath();g.moveTo(x,y);for(let j=0;j<4;j++){if(j%2)x+=(r()-.5)*90;else y+=(r()-.5)*90;g.lineTo(x,y)}g.stroke();g.fillStyle='rgba(140,250,255,.6)';g.fillRect(x-2,y-2,4,4)}return}
+  if(theme==='studio'){g.fillStyle='#232326';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){const q=g.createLinearGradient(x,y,x+32,y+32);q.addColorStop(0,'#3a3a40');q.addColorStop(.5,'#1d1d21');q.addColorStop(1,'#2c2c31');g.fillStyle=q;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+32,y);g.lineTo(x+16,y+16);g.fill();g.fillStyle='#18181b';g.beginPath();g.moveTo(x,y+32);g.lineTo(x+32,y+32);g.lineTo(x+16,y+16);g.fill()}return}
+  if(theme==='library'){g.fillStyle='#3a2414';g.fillRect(0,0,w,h);const r=rng(hue+7);for(let row=0;row<4;row++){const y0=row*64;g.fillStyle='#2a180c';g.fillRect(0,y0+56,w,8);let x=2;
+      while(x<w){const bw=6+r()*10,bh=34+r()*18;g.fillStyle=`hsl(${(hue+r()*120)%360},${35+r()*30}%,${22+r()*22}%)`;g.fillRect(x,y0+56-bh,bw,bh);g.fillStyle='rgba(230,200,120,.35)';g.fillRect(x+1,y0+56-bh+6,bw-2,2);x+=bw+1}}return}
+  if(theme==='cinema'){const q=g.createLinearGradient(0,0,w,0);for(let k=0;k<=8;k++)q.addColorStop(k/8,k%2?'#4a0b10':'#8a1a22');g.fillStyle=q;g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,h-24,w,24);return}
+  if(theme==='vault'){const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#5b6167');q.addColorStop(1,'#3d4247');g.fillStyle=q;g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=3;g.strokeRect(2,2,w-4,h/2-4);g.strokeRect(2,h/2+2,w-4,h/2-4);
+    g.fillStyle='#8d949a';for(const y of[10,h/2-10,h/2+10,h-10])for(let x=12;x<w;x+=40){g.beginPath();g.arc(x,y,3,0,7);g.fill()}return}
+  if(theme==='observatory'){g.fillStyle='#05070f';g.fillRect(0,0,w,h);const r=rng(hue+3);for(let k=0;k<260;k++){g.fillStyle=`rgba(255,255,255,${r()*.9})`;const sz=r()<.06?2.2:1;g.fillRect(r()*w,r()*h,sz,sz)}
+    const q=g.createRadialGradient(w*.7,h*.3,0,w*.7,h*.3,90);q.addColorStop(0,`hsla(${hue},70%,60%,.22)`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,w,h);return}
+  if(theme==='messy'){const q=g.createLinearGradient(0,0,w,0);for(let k=0;k<=16;k++)q.addColorStop(k/16,k%2?'#5a5f63':'#71777c');g.fillStyle=q;g.fillRect(0,0,w,h);g.fillStyle='rgba(120,70,30,.18)';const r=rng(2);for(let k=0;k<40;k++)g.fillRect(r()*w,r()*h,3+r()*20,2+r()*6);return}
   if(theme==='basement'){g.fillStyle='#55534f';g.fillRect(0,0,w,h);const r=rng(3);for(let i=0;i<900;i++){g.fillStyle=`rgba(${r()<.5?0:255},${r()<.5?0:255},${r()<.5?0:255},.05)`;g.fillRect(r()*w,r()*h,2,2)}
     g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=3;for(let y=0;y<h;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();for(let x=(y/64%2)*64;x<w;x+=128){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+64);g.stroke()}}return}
   g.fillStyle=`hsl(${hue},30%,36%)`;g.fillRect(0,0,w,h);g.fillStyle=`hsla(${hue},40%,60%,.08)`;for(let x=0;x<w;x+=64)g.fillRect(x,0,26,h);
   g.fillStyle=`hsla(${hue},50%,75%,.10)`;for(let y=32;y<h;y+=64)for(let x=45;x<w;x+=64){g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.fill()}},true)}
 function floorTex(theme){return ctex(256,256,(g,w,h)=>{const r=rng(11);
   if(theme==='backrooms'){g.fillStyle='#8f7f4c';g.fillRect(0,0,w,h);for(let i=0;i<2500;i++){g.fillStyle=`rgba(60,50,20,${r()*.18})`;g.fillRect(r()*w,r()*h,2,2)}return}
+  if(theme==='gallery'){for(let y=0;y<h;y+=32){const off=(y/32%2)*96;for(let x=-96;x<w;x+=192){g.fillStyle=`hsl(34,${30+r()*8}%,${62+r()*7}%)`;g.fillRect(x+off,y,190,30)}}return}
+  if(theme==='lab'){g.fillStyle='#0b1013';g.fillRect(0,0,w,h);g.strokeStyle='rgba(80,220,240,.35)';g.lineWidth=2;for(let x=0;x<=w;x+=64){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();g.beginPath();g.moveTo(0,x);g.lineTo(w,x);g.stroke()}return}
+  if(theme==='studio'){g.fillStyle='#2a2522';g.fillRect(0,0,w,h);for(let i=0;i<2500;i++){g.fillStyle=`rgba(0,0,0,${r()*.2})`;g.fillRect(r()*w,r()*h,2,2)}return}
+  if(theme==='library'){for(let y=0;y<h;y+=32){const off=(y/32%2)*96;for(let x=-96;x<w;x+=192){g.fillStyle=`hsl(22,${40+r()*10}%,${14+r()*6}%)`;g.fillRect(x+off,y,190,30)}}
+    g.fillStyle='rgba(120,20,20,.55)';g.fillRect(w*.3,0,w*.4,h);g.fillStyle='rgba(220,180,90,.35)';g.fillRect(w*.3,0,4,h);g.fillRect(w*.7-4,0,4,h);return}
+  if(theme==='cinema'){g.fillStyle='#3c0c10';g.fillRect(0,0,w,h);for(let i=0;i<1800;i++){g.fillStyle=`rgba(0,0,0,${r()*.25})`;g.fillRect(r()*w,r()*h,2,2)}return}
+  if(theme==='vault'||theme==='messy'){g.fillStyle=theme==='vault'?'#555a5f':'#4a4a47';g.fillRect(0,0,w,h);g.strokeStyle=theme==='vault'?'rgba(255,255,255,.12)':'rgba(0,0,0,.25)';g.lineWidth=3;
+    if(theme==='vault')for(let y=0;y<h;y+=16)for(let x=(y/16%2)*8;x<w;x+=16){g.beginPath();g.moveTo(x,y);g.lineTo(x+8,y+5);g.stroke()}else{for(let i=0;i<1400;i++){g.fillStyle=`rgba(0,0,0,${r()*.2})`;g.fillRect(r()*w,r()*h,3,3)}g.fillStyle='rgba(230,190,40,.6)';g.fillRect(0,0,10,h);g.fillRect(w-10,0,10,h)}return}
+  if(theme==='observatory'){g.fillStyle='#10131c';g.fillRect(0,0,w,h);g.strokeStyle='rgba(150,170,255,.18)';g.lineWidth=2;g.beginPath();g.arc(w/2,h/2,100,0,7);g.stroke();g.beginPath();g.arc(w/2,h/2,60,0,7);g.stroke();return}
   if(theme==='basement'){g.fillStyle='#3b3a37';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){g.fillStyle=`rgba(0,0,0,${r()*.25})`;g.fillRect(r()*w,r()*h,3,3)}g.fillStyle='rgba(30,40,45,.35)';g.beginPath();g.ellipse(170,90,60,30,.3,0,7);g.fill();return}
   for(let y=0;y<h;y+=32){const off=(y/32%2)*96;for(let x=-96;x<w;x+=192){g.fillStyle=`hsl(28,${35+r()*10}%,${24+r()*7}%)`;g.fillRect(x+off,y,190,30);g.strokeStyle='rgba(0,0,0,.12)';for(let k=0;k<4;k++){g.beginPath();g.moveTo(x+off,y+5+k*7+r()*3);g.lineTo(x+off+190,y+5+k*7+r()*3);g.stroke()}}}},true)}
 function plaqueTex(title,sub,dark){return ctex(512,128,(g,w,h)=>{g.fillStyle=dark?'#1d1712':'#efe6d6';g.fillRect(0,0,w,h);g.strokeStyle=dark?'#b58c3c':'#a58a5a';g.lineWidth=6;g.strokeRect(3,3,w-6,h-6);
@@ -325,27 +396,24 @@ function buildRoom(dir){
   const len=L+2,cz=(2-L)/2;
   // floor, ceiling, walls
   const ft=floorTex(theme);ft.repeat.set(HW*2/2.4,len/2.4);
-  const floor=plane(HW*2,len,std({map:ft,roughness:theme==='hall'?.55:.95}));floor.rotation.x=-Math.PI/2;floor.position.set(0,0,cz);roomGroup.add(floor);
-  const ceil=plane(HW*2,len,std({color:theme==='backrooms'?0xd8d2b0:theme==='basement'?0x2a2927:0x1d1915}));ceil.rotation.x=Math.PI/2;ceil.position.set(0,H,cz);roomGroup.add(ceil);
+  const C=TH[theme]||TH.hall;
+  const floor=plane(HW*2,len,std({map:ft,roughness:theme==='hall'||theme==='gallery'||theme==='library'?.55:theme==='vault'?.4:.95,metalness:theme==='vault'?.3:0}));floor.rotation.x=-Math.PI/2;floor.position.set(0,0,cz);roomGroup.add(floor);
+  const ceil=plane(HW*2,len,C.ceil==='stars'?new THREE.MeshBasicMaterial({map:(()=>{const t=wallTex('observatory',hue);t.repeat.set(2,len/4);return t})()}):std({color:C.ceil}));ceil.rotation.x=Math.PI/2;ceil.position.set(0,H,cz);roomGroup.add(ceil);
   const mkWall=(w,x,z,ry)=>{const t=wallTex(theme,hue);t.repeat.set(w/2.2,H/2.2);const m=plane(w,H,std({map:t}));m.position.set(x,H/2,z);m.rotation.y=ry;roomGroup.add(m);
-    if(theme==='hall'||theme==='messy'){const wain=plane(w,1,std({color:new THREE.Color(`hsl(${hue},25%,14%)`),roughness:.6}));wain.position.set(x,.5,z);wain.rotation.y=ry;wain.translateZ(.01);roomGroup.add(wain)}};
+    if(C.wain){const wain=plane(w,1,std({color:new THREE.Color(`hsl(${hue},25%,14%)`),roughness:.6}));wain.position.set(x,.5,z);wain.rotation.y=ry;wain.translateZ(.01);roomGroup.add(wain)}};
   mkWall(len,-HW,cz,Math.PI/2);mkWall(len,HW,cz,-Math.PI/2);mkWall(HW*2,0,-L,0);mkWall(HW*2,0,2,Math.PI);
   // ceiling lights
-  const lightMat=new THREE.MeshBasicMaterial({color:theme==='backrooms'?0xfdfbe8:theme==='basement'?0xffd79a:0xfff1d8});
-  for(let z=0;z>-L;z-=theme==='basement'?8:4){const p=theme==='basement'?new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),lightMat):plane(theme==='backrooms'?1.4:1.1,.5,lightMat);
-    if(theme==='basement')p.position.set(0,H-.35,z-1);else{p.rotation.x=Math.PI/2;p.position.set(0,H-.01,z-1)}roomGroup.add(p)}
+  const lightMat=new THREE.MeshBasicMaterial({color:C.lc});decorate(theme,C,lightMat,L,len,cz,hue);
   // lighting & fog
-  const fogC=theme==='time'?0x0b1222:theme==='backrooms'?0x6b6033:theme==='basement'?0x050505:0x0b0907;
-  scene.background=new THREE.Color(fogC);scene.fog=new THREE.Fog(fogC,theme==='basement'?4:12,theme==='basement'?16:theme==='backrooms'?34:48);
-  hemi.color.set(theme==='backrooms'?0xfff6c4:0xfff2dc);hemi.intensity=theme==='backrooms'?2.3:theme==='basement'?.25:1.4;
-  lamp.intensity=theme==='basement'?12:7;
+  scene.background=new THREE.Color(C.fog);scene.fog=new THREE.Fog(C.fog,C.near||12,C.far||48);
+  hemi.color.set(C.hc);hemi.intensity=C.hi;lamp.intensity=C.lamp;
   // end wall sign
   const nd=dir.children.filter(c=>c.kind==='dir').length,nf=dir.children.length-nd;
   const sign=plane(2.8,.7,new THREE.MeshBasicMaterial({map:plaqueTex(dir.commit?dir.title:dir.time?'Time corridor':dir.name,dir.commit?`As it was ${ago(daysOf(dir))} · ${dir.commit.author}`:dir.time?`${dir.children.length} commits on ${dir.branch}${dir.ghostSecrets&&dir.ghostSecrets.length?' · '+dir.ghostSecrets.length+' removed secret file(s) still in history':' · newest first'}`:`${nd} folder${nd===1?'':'s'} · ${nf} file${nf===1?'':'s'} · ${fmt(sizeOf(dir))}${extra>0?` · ${extra} more not shown`:''}`,true)}));
   sign.userData.alt=['This hallway',`${nd} folder${nd===1?'':'s'} · ${nf} file${nf===1?'':'s'} · ${fmt(sizeOf(dir))}`,true];sign.position.set(0,Math.min(2.3,H-.6),-L+.02);roomGroup.add(sign);
   // start wall: back door or welcome
   if(dir.parent){const b=makeDoor(dir.parent,'back');b.group.position.set(0,0,1.98);b.group.rotation.y=Math.PI;roomGroup.add(b.group);b.wx=0;b.z=2;b.side=0;room.back=b;reg(b)}
-  else{const w=plane(2.6,.65,new THREE.MeshBasicMaterial({map:plaqueTex('Entrance','Welcome to the palace',true)}));w.position.set(0,2.1,1.98);w.rotation.y=Math.PI;roomGroup.add(w)}
+  else{const w=plane(2.2,.55,new THREE.MeshBasicMaterial({map:plaqueTex('Entrance','Welcome to the palace',true)}));w.position.set(0,Math.min(3.3,H-.5),1.98);w.rotation.y=Math.PI;roomGroup.add(w)}
   wearInit(room);
   setTimeout(mixUi,0);setTimeout(repUi,0);
   // items
@@ -363,32 +431,52 @@ function buildRoom(dir){
     const gm=new THREE.BufferGeometry();gm.setAttribute('position',new THREE.BufferAttribute(pa,3));
     room.motes=new THREE.Points(gm,new THREE.PointsMaterial({color:0xfff0d0,size:.018,map:glowTex(),transparent:true,opacity:.5+avgDust*.5,depthWrite:false,blending:THREE.AdditiveBlending}));room.motes.userData.noHit=true;roomGroup.add(room.motes)}
   if(!dir.parent&&!dir.time)buildDollhouse(room);
+  addRoomExtras(room);
   {const rm=room;setTimeout(()=>{applyDups(rm);buildPipes(rm)},50)}
-  if(rec)setRecLabel();if(privRec)privSweep();
-  $('#count').textContent=`${nd} folder${nd===1?'':'s'} · ${nf} file${nf===1?'':'s'}`;
+  if(rec)setRecLabel();if(privRec)privSweep();if($('#timec').classList.contains('on'))setTimeout(timeUi,0);
+  $('#count').textContent=`${THEMENAME[theme]?THEMENAME[theme]+' · ':''}${nd} folder${nd===1?'':'s'} · ${nf} file${nf===1?'':'s'}`;
   renderCrumbs()}
+function decorate(theme,C,lightMat,L,len,cz,hue){const add=m=>{m.userData.noHit=true;roomGroup.add(m);return m};
+  const every=C.every||4;
+  for(let z=0;z>-L;z-=every){const zz=z-1;
+    if(C.light==='panel'){const p=add(plane(theme==='backrooms'?1.4:1.1,.5,lightMat));p.rotation.x=Math.PI/2;p.position.set(0,H-.01,zz)}
+    else if(C.light==='bulb'){const p=add(new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),lightMat));p.position.set(0,H-.35,zz);const c=add(new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.33,4),new THREE.MeshBasicMaterial({color:0x222222})));c.position.set(0,H-.17,zz)}
+    else if(C.light==='skylight'){const f=add(plane(2.6,1.8,new THREE.MeshBasicMaterial({color:0x3b3833})));f.rotation.x=Math.PI/2;f.position.set(0,H-.012,zz);
+      const p=add(plane(2.4,1.6,new THREE.MeshBasicMaterial({color:0xeaf4ff})));p.rotation.x=Math.PI/2;p.position.set(0,H-.02,zz);const bar=add(plane(.05,1.6,new THREE.MeshBasicMaterial({color:0x3b3833})));bar.rotation.x=Math.PI/2;bar.position.set(0,H-.025,zz)}
+    else if(C.light==='chandelier'){const g=new THREE.Group();g.position.set(0,H-.6,zz);const ring=new THREE.Mesh(new THREE.TorusGeometry(.32,.015,6,24),std({color:0xc9a24a,metalness:.8,roughness:.3}));ring.rotation.x=Math.PI/2;g.add(ring);
+      for(let k=0;k<6;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(.04,8,6),lightMat);b.position.set(Math.cos(k*Math.PI/3)*.32,.05,Math.sin(k*Math.PI/3)*.32);g.add(b)}
+      const ch=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.6,4),new THREE.MeshBasicMaterial({color:0x5a4320}));ch.position.y=.3;g.add(ch);g.traverse(o=>o.userData.noHit=true);roomGroup.add(g)}
+    else if(C.light==='spot'){for(const sx of[-1,1]){const c=add(new THREE.Mesh(new THREE.ConeGeometry(.12,.22,14,1,true),std({color:0x111111,side:THREE.DoubleSide})));c.position.set(sx*1.6,H-.15,zz);const b=add(new THREE.Mesh(new THREE.CircleGeometry(.1,14),lightMat));b.rotation.x=Math.PI/2;b.position.set(sx*1.6,H-.26,zz)}}
+    else if(C.light==='aisle'){for(const sx of[-1,1]){const b=add(plane(.12,.06,lightMat));b.rotation.x=-Math.PI/2;b.position.set(sx*1.2,.006,zz)}}}
+  if(C.light==='strip')for(const sx of[-1,1]){const b=add(plane(.06,len,lightMat));b.rotation.x=Math.PI/2;b.position.set(sx*(HW-.4),H-.02,cz);const f=add(plane(len,.04,lightMat));f.rotation.y=sx<0?Math.PI/2:-Math.PI/2;f.position.set(sx*(HW-.01),.12,cz)}
+  if(theme==='cinema'){const scr=add(plane(HW*2-.6,Math.min(H-1.2,3.2),new THREE.MeshBasicMaterial({color:0xf4efe6})));scr.position.set(0,.9+Math.min(H-1.2,3.2)/2,-L+.015);
+    const glow=add(plane(HW*2,len,new THREE.MeshBasicMaterial({map:glowTex(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.25})));glow.rotation.x=-Math.PI/2;glow.position.set(0,.01,-L+2)}
+  if(theme==='observatory'&&!(room&&room.dir.curio)){const pl=add(new THREE.Mesh(new THREE.SphereGeometry(1.1,32,20),new THREE.MeshBasicMaterial({color:new THREE.Color(`hsl(${hue},45%,45%)`)})));pl.position.set(0,Math.max(2.4,H-1.6),-L+1.4);
+    const ringm=add(new THREE.Mesh(new THREE.TorusGeometry(1.8,.04,6,64),new THREE.MeshBasicMaterial({color:0xd8c9a8,transparent:true,opacity:.6})));ringm.position.copy(pl.position);ringm.rotation.x=1.25}
+  if(theme==='gallery'){for(const sx of[-1,1]){const r=add(plane(len,.03,new THREE.MeshBasicMaterial({color:0x9c8e78})));r.rotation.y=sx<0?Math.PI/2:-Math.PI/2;r.position.set(sx*(HW-.012),Math.min(3.1,H-.3),cz)}}}
 function reg(it){it.group.traverse(o=>{if(o.isMesh&&!o.userData.noHit){o.userData.item=it;hitList.push(o)}})}
 
 /* ---------- doors ---------- */
 function makeDoor(d,mode){
   const g=new THREE.Group(),vault=mode!=='back'&&d.name==='.git',warn=mode!=='back'&&d.name==='node_modules';
   const frame=box(1.6,2.5,.1,std({color:0x2a1f16,roughness:.5}));frame.position.set(0,1.25,.05);g.add(frame);
-  let doorCol=d.commit&&mode!=='back'?new THREE.Color(`hsl(${38+hash(d.name)%20},45%,${30-Math.min(14,dustOf(daysOf(d))*14)}%)`):vault?0x7c8288:warn?0xb59a3a:new THREE.Color(`hsl(${hash(d.name)%360},28%,32%)`);
+  let doorCol=mode==='study'?0x6a2a2a:mode==='secret'?0x1c1a24:d.commit&&mode!=='back'?new THREE.Color(`hsl(${38+hash(d.name)%20},45%,${30-Math.min(14,dustOf(daysOf(d))*14)}%)`):vault?0x7c8288:warn?0xb59a3a:new THREE.Color(`hsl(${hash(d.name)%360},28%,32%)`);
   const door=box(1.3,2.25,.08,std({color:doorCol,roughness:vault?.35:.6,metalness:vault?.7:0}));door.position.set(0,1.13,.1);g.add(door);
   if(vault){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.32,.045,10,28),std({color:0xc9ccd0,metalness:.8,roughness:.25}));wheel.position.set(0,1.2,.17);g.add(wheel);
     for(let k=0;k<3;k++){const s=box(.64,.04,.04,std({color:0xc9ccd0,metalness:.8,roughness:.25}));s.position.set(0,1.2,.17);s.rotation.z=k*Math.PI/3;g.add(s)}}
   else{const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,14,10),std({color:0xd8b25a,metalness:.8,roughness:.3}));knob.position.set(.48,1.05,.17);g.add(knob)
     for(const y of[.62,1.6]){const p=box(.95,.7,.02,std({color:new THREE.Color(doorCol).multiplyScalar(.8)}));p.position.set(0,y,.15);g.add(p)}}
   const cnt=d.children?d.children.length:0;
-  const title=mode==='back'?`Back to ${d.name}`:vault?'.git vault':d.commit?d.title:d.name+'/';
-  const sub=mode==='back'?'Walk through to go up':vault?'History inside · walk in':d.commit?`${d.holds?'still holds '+d.holds.join(', ')+' · ':''}${d.commit.author} · ${ago(daysOf(d))}`:warn?`Caution: ${cnt} packages ahead`:`${cnt} item${cnt===1?'':'s'} · ${fmt(sizeOf(d))}${mtime(d)?' · '+ago(daysOf(d)):''}`;
+  const title=mode==='study'?'Your study':mode==='secret'?'???':mode==='back'?`Back to ${d.name}`:vault?'.git vault':d.commit?d.title:d.name+'/';
+  const sub=mode==='study'?`${pins().length} pinned · your favourites`:mode==='secret'?'A door you have not noticed':mode==='back'?'Walk through to go up':vault?'History inside · walk in':d.commit?`${d.holds?'still holds '+d.holds.join(', ')+' · ':''}${d.commit.author} · ${ago(daysOf(d))}`:warn?`Caution: ${cnt} packages ahead`:`${cnt} item${cnt===1?'':'s'} · ${fmt(sizeOf(d))}${mtime(d)?' · '+ago(daysOf(d)):''}`;
   const pl=plane(1.6,.4,new THREE.MeshBasicMaterial({map:plaqueTex(title,sub,true)}));pl.userData.alt=mode==='back'?['Back','Walk through to go up',true]:vault?null:d.commit?['A commit',ago(daysOf(d)),true]:['A folder',`${cnt} item${cnt===1?'':'s'} · ${fmt(sizeOf(d))}`,true];pl.position.set(0,2.78,.06);g.add(pl);
+  if(mode==='secret')g.scale.set(.8,.92,1);
   return{kind:mode==='back'?'back':vault?'vault':'door',node:d,dir:d,group:g,loaded:true,top:3.1}}
 
 /* ---------- items ---------- */
 function makeItem(n,theme,r){
   const k=kindOf(n),g=new THREE.Group(),it={kind:k,node:n,group:g,loaded:false};
-  const plaque=(y=.75)=>{const p=plane(.95,.24,new THREE.MeshBasicMaterial({map:plaqueTex(n.name,`${LABEL[k]} · ${fmt(n.file.size)} · ${ago(daysOf(n))}`)}));p.userData.alt=[LABEL[k],`${fmt(n.file.size)} · ${ago(daysOf(n))}`,false];p.position.set(0,y,.03);g.add(p)};
+  const plaque=(y=.75)=>{const p=plane(.95,.24,new THREE.MeshBasicMaterial({map:plaqueTex(n.name,`${n.forgotten?'Forgotten · ':n.freq?'Opened '+n.freq+'× · ':''}${LABEL[k]} · ${fmt(n.file.size)} · ${ago(daysOf(n))}`)}));p.userData.alt=[LABEL[k],`${fmt(n.file.size)} · ${ago(daysOf(n))}`,false];p.position.set(0,y,.03);g.add(p)};
   const sf=Math.min(1.25,Math.max(.72,.85+Math.log10(Math.max(n.file.size,1)/2e5)*.18));
   if(k==='image'){
     const fcol=[0x8a6a2c,0x1c1814,0x5a3b22,0xa98f62][hash(n.name)%4];
@@ -469,9 +557,10 @@ async function toggleMedia(it){
   ear();
   if(it.kind==='audio'&&!it.media){const a=new Audio();a.src=urlOf(it.node.file);a.loop=true;a.crossOrigin='anonymous';it.media=a}
   const el=it.media;if(!el){toast('Still loading this one');return}
-  if(el.paused){route(it,el);el.muted=false;try{await el.play();playing.add(it)}catch(e){toast('The browser blocked playback. Tap again.')}}
+  if(el.paused){route(it,el);el.muted=false;try{await el.play();playing.add(it);bumpOpen(it.node)}catch(e){toast('The browser blocked playback. Tap again.')}}
   else{el.pause();playing.delete(it)}updateChip()}
 function updateChip(){const c=$('#chip');if(!playing.size){c.classList.remove('on');return}c.classList.add('on');$('#chipTxt').textContent='Playing: '+[...playing].map(i=>i.node.name).join(', ')}
+$('#pinPlayBtn').onclick=()=>{const it=[...playing].find(i=>i.node&&i.node.file);if(!it){toast('The jukebox plays from all over; pin a song from its own speaker.');return}const on=togglePin(it.node);toast(on?'Pinned '+it.node.name+' to your study.':'Unpinned '+it.node.name+'.')};
 $('#stopBtn').onclick=()=>{if(mix){stopMix();return}for(const it of playing)it.media.pause();playing.clear();updateChip()};
 
 /* ---------- inspector ---------- */
@@ -480,7 +569,7 @@ function mdHtml(t){return esc(t).split(/\n{2,}/).map(b=>{const m=b.match(/^(#{1,
   if(/^[-*] /m.test(b))return'<ul>'+b.split('\n').map(l=>`<li>${l.replace(/^[-*]\s+/,'')}</li>`).join('')+'</ul>';return`<p>${b.replace(/\n/g,'<br>')}</p>`}).join('')
   .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>')}
 async function inspect(it){
-  const n=it.node,f=n.file;$('#iname').textContent=n.name;
+  const n=it.node,f=n.file;bumpOpen(n);$('#iname').textContent=n.name;
   $('#imeta').textContent=`${LABEL[it.kind]} · ${fmt(f.size)}${f.lastModified?' · modified '+new Date(f.lastModified).toLocaleDateString():''} · ${pathOf(n.parent).map(d=>d.name).join(' / ')}`;
   ib.innerHTML='<p class="small">Opening…</p>';insp.classList.add('on');
   try{
@@ -500,6 +589,7 @@ async function inspect(it){
     else if(false){}
     else{ib.innerHTML=`<p>This one is a crate: File Palace can't show <b>${esc(n.name.split('.').pop())}</b> files on the wall.</p><p><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${urlOf(f)}">Try opening it in a new tab</a></p>`}
     if(!['md','text','code','sticky','secret'].includes(it.kind))dupBox(n);
+    pinRow(it);
   }catch(e){ib.innerHTML=`<p>Couldn't open this file: ${esc(e.message||e)}</p>`}}
 function dupBox(n){if(!n._dup)return;const box=document.createElement('div');box.style.cssText='border-top:1px solid var(--line);margin-top:16px;padding-top:12px';const h=document.createElement('p');h.className='small';
   h.textContent=`Exactly the same bytes as ${n._dup.length-1} other file${n._dup.length>2?'s':''}${n._partial?' (checked by start, end and size)':''}:`;box.append(h);
@@ -627,10 +717,12 @@ function replayStep(){const s=replay.RP.steps[replay.i],g=ghostFor(s.c.author);
   repUi()}
 function repUi(){const c=$('#repc');const d=room&&room.dir;
   if(d&&d.time){c.classList.add('on');const gs=d.ghostSecrets||[];$('#repTxt').textContent=`${d.children.length} commits`+(gs.length?` · history still holds ${gs.join(', ')}`:'');c.style.borderColor=gs.length?'#e0705a':'';$('#repBtn').textContent='Replay history';return}
-  if(d&&d.replay&&replay){c.classList.add('on');const n=d.steps.length,s=d.steps[Math.max(0,replay.i)];
+  $('#repR').style.display=d&&d.replay&&replay?'block':'none';
+  if(d&&d.replay&&replay){c.classList.add('on');const n=d.steps.length,s=d.steps[Math.max(0,replay.i)];$('#repR').max=n-1;$('#repR').value=Math.max(0,replay.i);
     $('#repTxt').textContent=replay.i<0?'Rewinding to the first commit…':replay.done?'That was the whole history':`${replay.i+1}/${n} · ${s.c.msg.split('\n')[0].slice(0,40)} · ${s.c.author} · ${ago((Date.now()-s.c.date)/DAY)}`;
     $('#repBtn').textContent=replay.done?'Again':replay.paused?'Play':'Pause';return}
   c.classList.remove('on')}
+$('#repR').addEventListener('input',e=>{if(!replay||!room||!room.dir.replay)return;replay.paused=true;replay.done=false;replay.i=+e.target.value;const st=replay.RP.steps[replay.i];for(const it of room.items){it.pres=st.present.has(it.node.name)?1:0;if(st.changed.includes(it.node.name))it.flash=.8}repUi()});
 $('#repBtn').onclick=()=>{const d=room&&room.dir;if(!d)return;if(d.time)return startReplay(d);if(d.replay&&replay){if(replay.done)return beginReplay(d);replay.paused=!replay.paused;replay.next=performance.now()+300;repUi()}};
 function tickReplay(now,dt){if(!replay||!room||room.dir!==replay.RP)return;
   if(!replay.paused&&!replay.done&&now>=replay.next){replay.i++;if(replay.i>=replay.RP.steps.length){replay.done=true;replay.i--;repUi();toast('Back to today.')}else{replayStep();replay.next=now+3200}}
@@ -680,22 +772,34 @@ async function depsOf(n){if(n._deps)return n._deps;if(!CODEX.test(n.name)||!n.fi
   if(/\.(css|scss)$/i.test(n.name)){const re=/@import\s+(?:url\()?['"]([^'"]+)['"]/g;while(m=re.exec(t))specs.add(m[1].startsWith('.')?m[1]:'./'+m[1])}
   if(/\.html?$/i.test(n.name)){const re=/(?:src|href)\s*=\s*['"](?!https?:|\/\/|#|data:|mailto:)([^'"]+\.(?:m?js|css))['"]/g;while(m=re.exec(t))specs.add(m[1].startsWith('.')?m[1]:'./'+m[1])}
   if(/\.(asm|s|i|inc)$/i.test(n.name)){const re=/^\s*include\s+["']?([^"'\s;]+)/gim;while(m=re.exec(t))specs.add('./'+m[1])}
-  const out=[];for(const sp of specs){const f=resolveRel(n.parent,sp);if(f&&f!==n&&!out.includes(f))out.push(f)}return n._deps=out}
+  const out=[],broken=[],checkable=!/\.(asm|s|i|inc)$/i.test(n.name);for(const sp of specs){const f=resolveRel(n.parent,sp);if(f&&f!==n&&!out.includes(f))out.push(f);else if(!f&&checkable)broken.push(sp)}n._broken=broken;return n._deps=out}
 function routeTo(target){const chain=pathOf(target);if(target.parent===room.dir){const it=room.items.find(i=>i.node===target);return it?{it}:null}
   const i=chain.indexOf(room.dir);if(i>=0){const d=room.items.find(x=>x.node===chain[i+1]);return d?{door:d}:null}return room.back?{door:room.back}:null}
-async function buildPipes(rm){if(rm.pipeMeshes)for(const m of rm.pipeMeshes){roomGroup.remove(m);m.geometry.dispose();m.material.dispose()}const pipes=[],meshes=[];rm.pipeMeshes=meshes;
+const LINK={imp:{c:0x8fe3ff,h:0x48b8ff,r:.018,lab:'imports'},dup:{c:0xdfe6ee,h:0xc8d0d8,r:.012,lab:'same bytes'},ver:{c:0xd49a5a,h:0xb0703a,r:.014,lab:'versions'},bad:{c:0xff6a55,h:0xff3a2a,r:.016,lab:'broken import'}};
+const verBase=n=>{let b=n.name.toLowerCase().replace(/\.[^.]+$/,'');for(let k=0;k<4;k++)b=b.replace(/[\s_.-]*(\(\d+\)|copy(\s*\d+)?|v\d+(\.\d+)*|final\d*|draft\d*|old|new|rev\d*|\d{4}-\d{2}-\d{2}|\d+)$/,'');return b.length>=3?b+'.'+(n.name.split('.').pop()||'').toLowerCase():null};
+async function buildPipes(rm){if(rm.pipeMeshes)for(const m of rm.pipeMeshes){roomGroup.remove(m);m.geometry.dispose();if(m.material.map&&m.userData.ownMap)m.material.map.dispose();m.material.dispose()}const pipes=[],meshes=[];rm.pipeMeshes=meshes;
+  const vg=new Map();for(const it of rm.items){if(it.node.kind!=='file')continue;const b=verBase(it.node);if(!b)continue;(vg.get(b)||vg.set(b,[]).get(b)).push(it)}
+  const verLinks=[];for(const[b,list]of vg)if(list.length>1&&new Set(list.map(i=>i.node.name)).size>1){list.sort((x,y)=>(x.node.file.lastModified||0)-(y.node.file.lastModified||0));for(let k=1;k<list.length;k++)verLinks.push([list[k-1],list[k]])}
+  const draw=(a,b,kind,label,stub)=>{const L=LINK[kind],top=Math.min(3.4,H-.25)-(kind==='dup'?.12:kind==='ver'?.22:0);a.y=Math.min(a.y,top-.4);b.y=Math.min(b.y,top-.3);
+    const cur=new THREE.CatmullRomCurve3(stub?[a,new THREE.Vector3(a.x*.8,top,a.z),new THREE.Vector3(a.x*.45,top,a.z+.4),b]:[a,new THREE.Vector3(a.x*.8,top,a.z),new THREE.Vector3(a.x*.25+b.x*.25,top,(a.z+b.z)/2),new THREE.Vector3(b.x*.8,top,b.z),b]);
+    const core=new THREE.Mesh(new THREE.TubeGeometry(cur,60,L.r,6),new THREE.MeshBasicMaterial({color:L.c}));
+    const halo=new THREE.Mesh(new THREE.TubeGeometry(cur,60,.06,8),new THREE.MeshBasicMaterial({color:L.h,transparent:true,opacity:.18,depthWrite:false,blending:THREE.AdditiveBlending}));
+    const beads=(kind==='imp'?[0,1]:[]).map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),new THREE.MeshBasicMaterial({color:0xe8fbff}));m.userData.noHit=true;roomGroup.add(m);meshes.push(m);return m});
+    const tag=plane(.78,.17,new THREE.MeshBasicMaterial({map:plaqueTex(label,'',true),transparent:true,opacity:.92,depthWrite:false}));tag.userData.ownMap=true;tag.position.copy(cur.getPointAt(stub?.75:.5));tag.position.y-=.16;
+    let spark=null;if(stub){spark=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffe08a}));spark.position.copy(b);spark.userData.noHit=true;roomGroup.add(spark);meshes.push(spark);
+      for(let k=0;k<5;k++){const f=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.12,4),new THREE.MeshBasicMaterial({color:L.c}));f.position.copy(b);f.rotation.set(Math.random()*3,Math.random()*3,0);f.userData.noHit=true;roomGroup.add(f);meshes.push(f)}}
+    for(const m of[core,halo,tag])m.userData.noHit=true;roomGroup.add(core,halo,tag);meshes.push(core,halo,tag);pipes.push({cur,beads,tag,spark,kind,label})};
   for(const it of rm.items){if(it.node.kind!=='file')continue;let deps;try{deps=await depsOf(it.node)}catch(e){continue}if(room!==rm)return;
     const vias=new Map();const add=(d,kind)=>{const r=routeTo(d);if(!r)return;const key=(r.it||r.door).group.uuid+kind;if(!vias.has(key))vias.set(key,{r,names:[],kind});vias.get(key).names.push(d.name)};
     for(const d of deps)add(d,'imp');if(it.node._dup)for(const d of it.node._dup)if(d!==it.node)add(d,'dup');
-    for(const{r,names,kind}of vias.values()){const dup=kind==='dup';const a=new THREE.Vector3(it.side*(HW-.25),2.75,it.z);let b;
+    for(const{r,names,kind}of vias.values()){const a=new THREE.Vector3(it.side*(HW-.25),2.75,it.z);let b;
       if(r.it)b=new THREE.Vector3(r.it.side*(HW-.25),2.75,r.it.z);else if(r.door.kind==='back')b=new THREE.Vector3(0,2.95,1.85);else b=new THREE.Vector3(r.door.side*(HW-.25),3.05,r.door.z);
-      const top=Math.min(3.4,H-.25)-(dup?.12:0);a.y=Math.min(a.y,top-.4);b.y=Math.min(b.y,top-.3);const cur=new THREE.CatmullRomCurve3([a,new THREE.Vector3(a.x*.8,top,a.z),new THREE.Vector3(a.x*.25+b.x*.25,top,(a.z+b.z)/2),new THREE.Vector3(b.x*.8,top,b.z),b]);
-      const core=new THREE.Mesh(new THREE.TubeGeometry(cur,60,dup?.012:.018,6),new THREE.MeshBasicMaterial({color:dup?0xdfe6ee:0x8fe3ff}));
-      const halo=new THREE.Mesh(new THREE.TubeGeometry(cur,60,.06,8),new THREE.MeshBasicMaterial({color:dup?0xc8d0d8:0x48b8ff,transparent:true,opacity:.18,depthWrite:false,blending:THREE.AdditiveBlending}));
-      const beads=(dup?[]:[0,1]).map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),new THREE.MeshBasicMaterial({color:0xe8fbff}));m.userData.noHit=true;roomGroup.add(m);meshes.push(m);return m});
-      core.userData.noHit=halo.userData.noHit=true;roomGroup.add(core,halo);meshes.push(core,halo);pipes.push({cur,beads,from:it.node.name,to:names,door:!r.it})}}
+      const what=names.length>1?names.length+' files':names[0];draw(a,b,kind,kind==='imp'?'imports '+what:'same bytes as '+what)}
+    for(const sp of it.node._broken||[]){const a=new THREE.Vector3(it.side*(HW-.25),2.75,it.z),b=new THREE.Vector3(it.side*(HW-1.6),Math.min(3.0,H-.6),it.z+.5);draw(a,b,'bad',"can't find "+sp,true)}}
+  for(const[x,y]of verLinks){if(room!==rm)return;draw(new THREE.Vector3(x.side*(HW-.25),2.75,x.z),new THREE.Vector3(y.side*(HW-.25),2.75,y.z),'ver','older → newer version')}
   rm.pipes=pipes}
-function tickPipes(now){if(!room||!room.pipes)return;for(const p of room.pipes)p.beads.forEach((b,k)=>b.position.copy(p.cur.getPointAt(((now/2200)+k*.5)%1)))}
+function tickPipes(now){if(!room||!room.pipes)return;for(const p of room.pipes){p.beads.forEach((b,k)=>b.position.copy(p.cur.getPointAt(((now/2200)+k*.5)%1)));p.tag.quaternion.copy(camera.quaternion);
+  if(p.spark)p.spark.visible=calm||Math.sin(now/90)+Math.sin(now/37)>.2}}
 
 /* ---------- size as architecture ---------- */
 function sizeOf(n){if(n.kind==='file')return n.file?n.file.size:0;if(n._sz!==undefined)return n._sz;let t=0;for(const c of n.children||[])t+=sizeOf(c);return n._sz=t}
@@ -720,29 +824,44 @@ function applyDups(rm){if(room!==rm)return;let any=false;for(const it of rm.item
   if(any)buildPipes(rm)}
 
 /* ---------- the dollhouse: a holographic miniature of the whole palace ---------- */
-function buildDollhouse(rm){const levels=[];let count=0;const walk=(d,depth)=>{if(depth>4||count>220)return;(levels[depth]??=[]).push(d);count++;
-    for(const c of sortKids(d))if(c.kind==='dir'&&c.name!=='.git')walk(c,depth+1)};walk(rm.dir,0);
-  const g=new THREE.Group(),boxes=new Map(),lines=[],D=.11;
-  levels.forEach((row,depth)=>{const lens=row.map(d=>.12+.018*Math.min(40,(d.children||[]).length));let x=0;const xs=row.map(()=>{const v=x;x+=.09;return v});const wid=x-.09,sx=wid>1.5?1.5/wid:1;
-    row.forEach((d,i)=>{const th=themeOf(d),hue=hash(pathOf(d).map(q=>q.name).join('/'))%360;let vis=false;try{vis=!!(localStorage.getItem('fp:p2:'+hh(pathStr(d)))||localStorage.getItem('fp:paths:'+pathStr(d)))}catch(e){}
-      const col=th==='backrooms'?new THREE.Color(0xd8c060):th==='basement'?new THREE.Color(0x777777):new THREE.Color(`hsl(${hue},55%,${vis?62:45}%)`);
-      const geo=new THREE.BoxGeometry(.055,.03,lens[i]),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:vis?.92:.45}));
-      const px=(xs[i]-wid/2)*sx,pz=-lens[i]/2+.3,py=(levels.length-1-depth)*D;m.position.set(px,py,pz);g.add(m);
-      const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.55}));ed.position.copy(m.position);ed.userData.noHit=true;g.add(ed);
-      const mini={kind:'mini',node:d,dir:d,group:m};m.userData.item=mini;hitList.push(m);boxes.set(d,{m,len:lens[i],px,py,pz})})});
-  const pts=[];for(const[d,b]of boxes){if(!d.parent||!boxes.has(d.parent))continue;const pb=boxes.get(d.parent),kids=sortKids(d.parent),i=Math.max(0,kids.indexOf(d)),f=(i+.5)/Math.max(1,kids.length);
-    pts.push(pb.px,pb.py+.015,pb.pz+pb.len/2-f*pb.len,b.px,b.py-.015,b.pz+b.len/2)}
-  if(pts.length){const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const ls=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x7fd6ff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));ls.userData.noHit=true;g.add(ls)}
-  const dot=new THREE.Mesh(new THREE.SphereGeometry(.022,12,8),new THREE.MeshBasicMaterial({color:0xffd27a}));dot.userData.noHit=true;g.add(dot);
+/* ---------- the miniature: shared by the map table and the Map view ---------- */
+const visitedTrail=[];
+function isVisited(d){try{return!!(localStorage.getItem('fp:p2:'+hh(pathStr(d)))||localStorage.getItem('fp:paths:'+pathStr(d)))}catch(e){return false}}
+function miniBuild(rootD,{expanded=new Set(),cur=null,route=null,hits=null}={}){
+  const levels=[],curPath=cur?new Set(pathOf(cur)):new Set(),routeSet=route?new Set(route):new Set();let count=0;
+  const walk=(d,depth)=>{(levels[depth]??=[]).push(d);const kids=(d.children||[]).filter(c=>c.kind==='dir'&&c.name!=='.git');d._mk=kids.length;
+    d._open=depth<1||expanded.has(d)||curPath.has(d)||routeSet.has(d);if(d._open)for(const c of sortKids(d))if(c.kind==='dir'&&c.name!=='.git'&&count++<360)walk(c,depth+1)};walk(rootD,0);
+  const g=new THREE.Group(),boxes=new Map(),D=.17,PER=10,DX=.12,ROWZ=.9;
+  levels.forEach((row,depth)=>{const rows=Math.ceil(row.length/PER);
+    row.forEach((d,i)=>{const r=Math.floor(i/PER),c=i%PER,inRow=Math.min(PER,row.length-r*PER),len=.12+.016*Math.min(36,(d.children||[]).length);
+      const th=themeOf(d),hue=hash(pathStr(d))%360,vis=isVisited(d),here=d===cur,onPath=curPath.has(d)||routeSet.has(d);
+      const col=here?new THREE.Color(0xffd27a):th==='backrooms'?new THREE.Color(0xd8c060):th==='basement'?new THREE.Color(0x777777):new THREE.Color(`hsl(${hue},55%,${vis?62:42}%)`);
+      const geo=new THREE.BoxGeometry(.075,.04,len),m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:here?1:vis?.92:.42}));
+      const px=(c-(inRow-1)/2)*DX,pz=-len/2+.3-(r-(rows-1)/2)*ROWZ,py=(levels.length-1-depth)*D;m.position.set(px,py,pz);g.add(m);
+      const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:onPath||here?0xffd27a:0x9fe8ff,transparent:true,opacity:onPath||here?1:.5}));ed.position.copy(m.position);ed.userData.noHit=true;g.add(ed);
+      if(d._mk&&!d._open){const plus=new THREE.Mesh(new THREE.SphereGeometry(.016,10,8),new THREE.MeshBasicMaterial({color:0x7fd6ff}));plus.position.set(px,py+.04,pz+len/2-.02);plus.userData.noHit=true;g.add(plus)}
+      m.userData.mini=d;if(hits)hits.push(m);boxes.set(d,{m,len,px,py,pz})})});
+  const link=(pb,b,f)=>[pb.px,pb.py-.02,pb.pz+pb.len/2-f*pb.len,b.px,b.py+.02,b.pz+b.len/2];
+  const pts=[],gold=[];for(const[d,b]of boxes){if(!d.parent||!boxes.has(d.parent))continue;const pb=boxes.get(d.parent),kids=sortKids(d.parent),i=Math.max(0,kids.indexOf(d)),f=(i+.5)/Math.max(1,kids.length);
+    (curPath.has(d)&&curPath.has(d.parent)||routeSet.has(d)&&routeSet.has(d.parent)?gold:pts).push(...link(pb,b,f))}
+  const lines=(arr,col,op)=>{if(!arr.length)return;const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));const ls=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}));ls.userData.noHit=true;g.add(ls)};
+  lines(pts,0x7fd6ff,.35);lines(gold,0xffd27a,.95);
+  const trail=[];for(const d of visitedTrail)if(boxes.has(d)){const b=boxes.get(d);trail.push(new THREE.Vector3(b.px,b.py+.05,b.pz))}
+  if(trail.length>1){const tl=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail),new THREE.LineDashedMaterial({color:0xfff2c0,dashSize:.03,gapSize:.02,transparent:true,opacity:.8}));tl.computeLineDistances();tl.userData.noHit=true;g.add(tl)}
+  const bb=new THREE.Box3().setFromObject(g);return{g,boxes,levels,bb}}
+function buildDollhouse(rm){const hits=[];const M=miniBuild(rm.dir,{cur:rm.dir,route:thread?pathOf(thread.target.kind==='dir'?thread.target:thread.target.parent):null,hits});
+  const sz=M.bb.getSize(new THREE.Vector3()),k=Math.min(2.2,1.7/Math.max(sz.x,sz.z,.01));M.g.scale.setScalar(k);const ctr=M.bb.getCenter(new THREE.Vector3());M.g.position.set(-ctr.x*k,.98-M.bb.min.y*k,-ctr.z*k);
+  for(const m of hits){const d=m.userData.mini;m.userData.item={kind:'mini',node:d,dir:d,group:m};hitList.push(m)}
   const tz=-1.6,tbl=new THREE.Group();tbl.position.set(0,0,tz);
   const ped=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,.9,24),std({color:0x2a2622,metalness:.6,roughness:.35}));ped.position.y=.45;
   const top=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,.04,48),new THREE.MeshBasicMaterial({color:0x7fd6ff,transparent:true,opacity:.18,depthWrite:false}));top.position.y=.92;
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.95,.012,8,64),new THREE.MeshBasicMaterial({color:0x9fe8ff}));ring.rotation.x=Math.PI/2;ring.position.y=.94;
-  for(const o of[ped,top,ring])o.userData.noHit=true;g.position.y=.98;tbl.add(ped,top,ring,g);roomGroup.add(tbl);
-  const lab=plane(1.4,.35,new THREE.MeshBasicMaterial({map:plaqueTex('Map of the palace','tap a hallway to go there',true)}));lab.position.set(0,1.05+levels.length*D+.45,0);lab.userData.noHit=true;tbl.add(lab);
-  rm.table={z:tz,dot,rootBox:boxes.get(rm.dir),lab,g}}
-function tickDollhouse(now){const t=room&&room.table;if(!t)return;t.g.rotation.y=Math.sin(now/7000)*.25;t.lab.quaternion.copy(camera.quaternion);
-  if(t.rootBox){const b=t.rootBox,f=Math.min(1,Math.max(0,(1.5-pos.z)/(room.L+1.5)));t.dot.position.set(b.px+pos.x/HW*.03,b.py+.035+Math.sin(now/250)*.006,b.pz+b.len/2-f*b.len)}}
+  for(const o of[ped,top,ring])o.userData.noHit=true;const spin=new THREE.Group();spin.add(M.g);tbl.add(ped,top,ring,spin);roomGroup.add(tbl);
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(.026,12,8),new THREE.MeshBasicMaterial({color:0xffffff}));dot.userData.noHit=true;M.g.add(dot);
+  const lab=plane(1.4,.35,new THREE.MeshBasicMaterial({map:plaqueTex('Map of the palace','tap a hallway to go there · Map button for more',true)}));lab.position.set(0,1.0+sz.y*k+.45,0);lab.userData.noHit=true;tbl.add(lab);
+  rm.table={z:tz,dot,rootBox:M.boxes.get(rm.dir),lab,g:spin,k}}
+function tickDollhouse(now){const t=room&&room.table;if(!t)return;if(!calm)t.g.rotation.y=Math.sin(now/7000)*.25;t.lab.quaternion.copy(camera.quaternion);
+  if(t.rootBox){const b=t.rootBox,f=Math.min(1,Math.max(0,(1.5-pos.z)/(room.L+1.5)));t.dot.position.set(b.px+pos.x/HW*.03,b.py+.045+(calm?0:Math.sin(now/250)*.006),b.pz+b.len/2-f*b.len)}}
 
 /* ---------- record your tour ---------- */
 let rec=null;const getDl=async()=>{try{return await Promise.race([window.claude?.use?.('downloads')??null,sleep(8000).then(()=>null)])}catch(e){return null}};
@@ -782,6 +901,113 @@ function openRecDialog(){if(rec)return stopRec();const real=!isDemo();$('#privCh
   'Anyone who watches can pause the video. With private recording on, pictures, posters, notes and code are blurred, and file and folder names are replaced by their kind.':
   'This is the demo palace, so there is nothing private in it. You can record it as it is.';$('#recdlg').classList.add('on')}
 
+/* ---------- the living map ---------- */
+let mapR=null,mapS=null,mapC=null,mapOpen=false,mapHits=[],mapExp=new Set(),mapSel=null,mapM=null,mapYaw=.5,mapPitch=.8,mapDist=3,mapAnim=null;const mapT=new THREE.Vector3();
+const mapRoute=()=>thread?pathOf(thread.target.kind==='dir'?thread.target:thread.target.parent):null;
+function openMap(){if(!root||!room)return;$('#mapdlg').classList.add('on');mapOpen=true;
+  if(!mapR){mapR=new THREE.WebGLRenderer({canvas:$('#mapcv'),antialias:true});mapR.setPixelRatio(Math.min(devicePixelRatio,2));mapS=new THREE.Scene();mapS.background=new THREE.Color(0x0b0f16);mapC=new THREE.PerspectiveCamera(45,1,.01,80)}
+  mapExp=new Set();mapRebuild(true);mapSelect(pathOf(room.dir).filter(realDir).at(-1)||root);requestAnimationFrame(mapLoop)}
+function closeMap(){mapOpen=false;$('#mapdlg').classList.remove('on')}
+function mapRebuild(fit){if(mapM){mapS.remove(mapM.g);mapM.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}mapHits=[];
+  const cur=pathOf(room.dir).filter(realDir).at(-1)||root;
+  mapM=miniBuild(root,{expanded:mapExp,cur,route:mapRoute(),hits:mapHits});mapS.add(mapM.g);
+  if(fit){mapM.bb.getCenter(mapT);const sz=mapM.bb.getSize(new THREE.Vector3()),cv2=$('#mapcv'),asp=Math.max(.3,(cv2.clientWidth||1)/(cv2.clientHeight||1)),span=Math.max(sz.x/Math.min(1,asp),sz.z,sz.y*1.5);
+    mapDist=Math.max(1.2,span/(2*Math.tan(Math.PI*45/360))*1.15+sz.y);mapT.y-=mapDist*.12}}
+function mapSelect(d){mapSel=d;const nd=(d.children||[]).filter(c=>c.kind==='dir').length,nf=(d.children||[]).length-nd,th=THEMENAME[themeOf(d)];
+  const card=$('#mapcard');card.innerHTML='';const h=document.createElement('h3');h.textContent=d.name+(d===room.dir?' (you are here)':'');
+  const p=document.createElement('p');p.textContent=[pathOf(d).map(x=>x.name).join(' / '),th,`${nd} folder${nd===1?'':'s'} · ${nf} file${nf===1?'':'s'} · ${fmt(sizeOf(d))}`,mtime(d)?'touched '+ago(daysOf(d)):'',isVisited(d)?'you have walked here':''].filter(Boolean).join(' · ');
+  const row=document.createElement('div');row.className='row';
+  if(d!==room.dir){const g=document.createElement('button');g.className='pri';g.textContent='Go there';g.onclick=()=>mapGo(d);row.append(g)}
+  if(d._mk&&!d._open){const e=document.createElement('button');e.textContent=`Show ${d._mk} folder${d._mk===1?'':'s'} inside`;e.onclick=()=>{mapExp.add(d);mapRebuild(false);mapSelect(d)};row.append(e)}
+  else if(d._mk&&mapExp.has(d)){const e=document.createElement('button');e.textContent='Fold up';e.onclick=()=>{mapExp.delete(d);mapRebuild(false);mapSelect(d)};row.append(e)}
+  if(thread){const t=document.createElement('small');t.className='small';t.style.alignSelf='center';t.textContent='Gold: your way to '+thread.target.name;row.append(t)}
+  card.append(h,p,row)}
+function mapGo(d){const b=mapM.boxes.get(d);if(!b||calm){closeMap();go(d);return}const from=mapT.clone(),to=b.m.position.clone(),d0=mapDist,t0=performance.now();
+  mapAnim=now=>{const k=Math.min(1,(now-t0)/650),e=k*k*(3-2*k);mapT.lerpVectors(from,to,e);mapDist=d0+(.35-d0)*e;if(k>=1){mapAnim=null;closeMap();go(d)}}}
+function mapLoop(now){if(!mapOpen)return;const cvs=$('#mapcv'),w=cvs.clientWidth,h=cvs.clientHeight;if(cvs.width!==Math.round(w*mapR.getPixelRatio())||cvs.height!==Math.round(h*mapR.getPixelRatio())){mapR.setSize(w,h,false);mapC.aspect=w/h;mapC.updateProjectionMatrix()}
+  if(mapAnim)mapAnim(now);if(!mapAnim&&!calm&&!mapDrag.id)mapYaw+=.0006;
+  mapC.position.set(mapT.x+Math.sin(mapYaw)*Math.cos(mapPitch)*mapDist,mapT.y+Math.sin(mapPitch)*mapDist,mapT.z+Math.cos(mapYaw)*Math.cos(mapPitch)*mapDist);mapC.lookAt(mapT);
+  if(mapSel&&mapM.boxes.get(mapSel)){const m=mapM.boxes.get(mapSel).m;m.scale.setScalar(1+(calm?.15:.15+.1*Math.sin(now/180)))}
+  mapR.render(mapS,mapC);requestAnimationFrame(mapLoop)}
+const mapDrag={id:null,x:0,y:0,moved:0,pts:new Map(),pinch:0};
+const mapPick=(x,y)=>{const r=$('#mapcv').getBoundingClientRect(),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1),mapC);const hit=rc.intersectObjects(mapHits,false)[0];return hit?hit.object.userData.mini:null};
+$('#mapcv').addEventListener('pointerdown',e=>{mapDrag.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});$('#mapcv').setPointerCapture(e.pointerId);if(mapDrag.pts.size===1){mapDrag.id=e.pointerId;mapDrag.x=e.clientX;mapDrag.y=e.clientY;mapDrag.moved=0}else mapDrag.pinch=0});
+$('#mapcv').addEventListener('pointermove',e=>{const pt=mapDrag.pts.get(e.pointerId);
+  if(!pt){if(e.pointerType==='mouse'){const d=mapPick(e.clientX,e.clientY),tip=$('#maptip');if(d){const r=$('#mapbox').getBoundingClientRect();tip.style.display='block';tip.textContent=d.name+' · '+fmt(sizeOf(d));tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top+10)+'px'}else tip.style.display='none'}return}
+  pt.x=e.clientX;pt.y=e.clientY;
+  if(mapDrag.pts.size===2){const[a,b]=[...mapDrag.pts.values()],dd=Math.hypot(a.x-b.x,a.y-b.y);if(mapDrag.pinch)mapDist=Math.min(20,Math.max(.4,mapDist*mapDrag.pinch/dd));mapDrag.pinch=dd;mapDrag.moved=99;return}
+  if(e.pointerId!==mapDrag.id)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag.x=e.clientX;mapDrag.y=e.clientY;mapDrag.moved+=Math.abs(dx)+Math.abs(dy);
+  mapYaw-=dx*.008;mapPitch=Math.min(1.45,Math.max(.12,mapPitch+dy*.006))});
+const mapUp=e=>{const had=mapDrag.pts.delete(e.pointerId);if(e.pointerId===mapDrag.id){mapDrag.id=null;if(had&&mapDrag.moved<8&&e.type==='pointerup'){const d=mapPick(e.clientX,e.clientY);if(d){mapSelect(d);if(d._mk&&!d._open){mapExp.add(d);mapRebuild(false);mapSelect(d)}}}}};
+$('#mapcv').addEventListener('pointerup',mapUp);$('#mapcv').addEventListener('pointercancel',mapUp);
+$('#mapcv').addEventListener('wheel',e=>{e.preventDefault();mapDist=Math.min(20,Math.max(.4,mapDist*(1+Math.sign(e.deltaY)*.12)))},{passive:false});
+$('#mapBtn').onclick=openMap;$('#mapClose').onclick=closeMap;
+
+/* ---------- time slider: the palace as it was ---------- */
+let timeT=null,timeLo=0;
+function earliest(n){if(n.kind==='file')return n.file&&n.file.lastModified||0;if(n._em!==undefined)return n._em;let m=Infinity;for(const c of n.children||[]){const v=earliest(c);if(v&&v<m)m=v}return n._em=m===Infinity?0:m}
+function openTime2(){if(!root)return;timeLo=earliest(root)||Date.now()-365*DAY;$('#menu').classList.remove('on');$('#timec').classList.add('on');$('#timeR').value=1000;timeSet(1000)}
+function timeSet(v){const now=Date.now();timeT=timeLo+(now-timeLo)*(v/1000);if(v>=1000)timeT=null;timeUi()}
+function timeUi(){if(!room)return;const items=room.items.filter(i=>i.node);const there=items.filter(i=>exists(i.node)).length;
+  $('#timeTxt').textContent=timeT===null?'Today':'As it was on '+new Date(timeT).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+  $('#timeSub').textContent=`${there} of ${items.length} things in this hall existed then · judged by each file's last change, so files edited later count as newer`}
+const exists=n=>timeT===null||(n.kind==='dir'?(earliest(n)||0)<=timeT:(n.file&&n.file.lastModified||0)<=timeT);
+function tickTime(dt){if(!room||room.dir.replay)return;if(timeT===null&&!room.timeDirty)return;room.timeDirty=timeT!==null;
+  for(const it of room.items){if(!it.node||it.kind==='back')continue;const t=exists(it.node)?(it.baseScale||1):.001;if(it.baseScale===undefined)it.baseScale=it.group.scale.x;
+    const sc=it.group.scale.x+(t-it.group.scale.x)*Math.min(1,dt*6);it.group.scale.setScalar(sc);it.group.visible=sc>.01}}
+$('#timeR').addEventListener('input',e=>timeSet(+e.target.value));$('#timeOff').onclick=()=>{$('#timeR').value=1000;timeSet(1000);$('#timec').classList.remove('on')};$('#timeBtn').onclick=openTime2;
+
+/* ---------- your study, and the secrets of the palace ---------- */
+const realDir=d=>!d.photo&&!d.time&&!d.snap&&!d.replay&&!d.virtual;
+let fileIndex=null;function allFiles(){if(fileIndex&&fileIndex.root===root)return fileIndex.list;const list=[],walk=d=>{for(const c of d.children||[]){if(c.kind==='dir'){if(c.name!=='.git')walk(c)}else if(c.file)list.push(c)}};walk(root);fileIndex={root,list,byKey:null};return list}
+const pkey=n=>hh(pathStr(n.ref||n));
+function byKey(k){allFiles();if(!fileIndex.byKey){fileIndex.byKey=new Map();for(const n of fileIndex.list)fileIndex.byKey.set(pkey(n),n)}return fileIndex.byKey.get(k)}
+const pinKey=()=>'fp:pin:'+hh(root.name),openKey=()=>'fp:open:'+hh(root.name);
+function lsJSON(k,def){try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??def}catch(e){return def}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const pins=()=>lsJSON(pinKey(),[]);const isPinned=n=>pins().includes(pkey(n));
+function togglePin(n){const p=pins(),k=pkey(n),i=p.indexOf(k);if(i>=0)p.splice(i,1);else p.push(k);lsSet(pinKey(),p);return i<0}
+function bumpOpen(n){if(!root||!n||!n.file)return;const o=lsJSON(openKey(),{}),k=pkey(n);o[k]=(o[k]||0)+1;const ks=Object.keys(o);if(ks.length>300){ks.sort((a,b)=>o[a]-o[b]);for(const x of ks.slice(0,ks.length-300))delete o[x]}lsSet(openKey(),o)}
+const refNode=(n,parent,extra={})=>({name:n.name,kind:'file',parent,file:n.file,ref:n,...extra});
+function makeStudy(){const S={name:'Your study',kind:'dir',parent:root,children:null,virtual:true,study:true,ordered:true,themeAs:'library'};
+  S.lazy=async()=>{delete S._sz;delete S._mt;const kids=[],seen=new Set();for(const k of pins()){const n=byKey(k);if(n&&!seen.has(k)){seen.add(k);kids.push(refNode(n,S,{pinned:true}))}}
+    const o=lsJSON(openKey(),{});for(const k of Object.keys(o).sort((a,b)=>o[b]-o[a])){if(kids.filter(x=>x.freq).length>=6)break;if(o[k]<2||seen.has(k))continue;const n=byKey(k);if(n){seen.add(k);kids.push(refNode(n,S,{freq:o[k]}))}}
+    S.children=kids};return S}
+function makeCurio(){const C={name:'Curiosities',kind:'dir',parent:root,children:null,virtual:true,curio:true,ordered:true,themeAs:'observatory'};
+  C.lazy=async()=>{delete C._sz;delete C._mt;const files=allFiles().filter(n=>n.file.lastModified),kids=[];
+    if(files.length){const old=files.reduce((a,b)=>a.file.lastModified<b.file.lastModified?a:b);kids.push(refNode(old,C,{forgotten:true}))}
+    const A={name:'The archive basement',kind:'dir',parent:C,children:null,virtual:true,ordered:true,themeAs:'basement'};
+    A.lazy=async()=>{A.children=[...files].sort((a,b)=>a.file.lastModified-b.file.lastModified).slice(0,24).map(n=>refNode(n,A))};
+    const M={name:'Museum of things left behind',kind:'dir',parent:C,children:null,virtual:true,ordered:true,themeAs:'gallery'};
+    M.lazy=async()=>{const out=[],bad=/^(node_modules|\.git|trash|\.trash|downloads|tmp|temp)$/i,walk=d=>{for(const c of d.children||[])if(c.kind==='dir'&&!bad.test(c.name)){const nf=(c.children||[]).filter(x=>x.kind==='file').length;
+        if(nf>=2&&mtime(c)&&daysOf(c)>365)out.push(c);else walk(c)}};walk(root);M.children=out.sort((a,b)=>mtime(a)-mtime(b)).slice(0,MAX)};
+    kids.push(A,M);C.children=kids};return C}
+function makeGhost(label,col){const mat=()=>new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending});
+  const g=new THREE.Group(),body=new THREE.Mesh(new THREE.CylinderGeometry(.16,.3,1.15,16,1,true),mat());body.position.y=.85;const head=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),mat());head.position.y=1.6;
+  const lab=plane(1.1,.26,new THREE.MeshBasicMaterial({map:plaqueTex(label,'',true),transparent:true,opacity:.9,depthWrite:false}));lab.position.y=2.1;lab.userData.alt=['Someone','',true];g.add(body,head,lab);g.userData.lab=lab;g.userData.mats=[body.material,head.material];g.traverse(o=>o.userData.noHit=true);return g}
+function addRoomExtras(rm){
+  if(!rm.dir.parent&&!rm.dir.virtual&&!rm.dir.time){if(!rm.dir._study){rm.dir._study=makeStudy();rm.dir._curio=makeCurio()}rm.study=rm.dir._study;rm.curio=rm.dir._curio;rm.wallDoors=[];
+    for(const[x,d,secret]of[[-1.95,rm.study,false],[1.95,rm.curio,true]]){const it=makeDoor(d,secret?'secret':'study');it.group.position.set(x,0,1.98);it.group.rotation.y=Math.PI;it.wx=x;it.z=1.98;it.side=0;it.room=rm;
+      roomGroup.add(it.group);reg(it);rm.doors.push(it);rm.wallDoors.push(it)}}
+  if(rm.dir.curio){const J={kind:'jukebox',node:{name:'Jukebox',kind:'jukebox'},group:new THREE.Group(),loaded:true,side:0,wx:0,z:-rm.L+.7,room:rm};
+    const body=box(1.1,1.7,.6,std({color:0x5a1d1d,roughness:.4}));body.position.y=.85;const arch=new THREE.Mesh(new THREE.TorusGeometry(.5,.05,8,32,Math.PI),new THREE.MeshBasicMaterial({color:0xffb347}));arch.position.set(0,1.3,.31);
+    const grill=plane(.8,.5,new THREE.MeshBasicMaterial({color:0x2a1410}));grill.position.set(0,.6,.305);const glow=plane(.9,.35,new THREE.MeshBasicMaterial({color:0x7fd6ff}));glow.position.set(0,1.15,.306);
+    const pl=plane(1.2,.3,new THREE.MeshBasicMaterial({map:plaqueTex('Jukebox','plays a random song from your palace',true)}));pl.position.set(0,2.05,.1);
+    J.group.add(body,arch,grill,glow,pl);J.group.position.set(0,0,J.z);J.ring=glow;roomGroup.add(J.group);reg(J);rm.items.push(J);rm.solids=[{x:0,z:J.z,r:1.0}]}
+  if(realDir(rm.dir)&&!rm.dir.curio){let old=null;for(const it of rm.items)if(it.node&&it.node.kind==='file'&&it.node.file&&roomKind(it.node)==='code'&&(it.days||0)>730&&(!old||it.days>old.days))old=it;
+    if(old){const yrs=Math.round(old.days/365.25),g=makeGhost(`You, ${yrs} years ago`,0x9fd4ff);g.position.set(old.side*(HW-1.4),0,old.z+.7);g.rotation.y=old.side>0?-Math.PI/2:Math.PI/2;roomGroup.add(g);rm.ghost=g}}}
+function tickExtras(now){if(!room)return;const g=room.ghost;if(g){const d=Math.hypot(pos.x-g.position.x,pos.z-g.position.z),a=Math.max(0,Math.min(1,(7-d)/3));for(const m of g.userData.mats)m.opacity=.45*a;g.userData.lab.material.opacity=.9*a;
+    g.position.y=calm?0:Math.sin(now/600)*.06;g.userData.lab.quaternion.copy(camera.quaternion);g.visible=a>0}}
+let jukeIdx=-1;async function jukeNext(it){const tracks=allFiles().filter(n=>kindOf(n)==='audio');if(!tracks.length){toast('No music in this palace yet. Add some sounds and the jukebox will play them.');return}
+  ear();if(!it.media){it.media=new Audio();it.media.crossOrigin='anonymous';it.media.loop=false;it.media.onended=()=>{if(playing.has(it))jukeNext(it)}}
+  let k=Math.floor(Math.random()*tracks.length);if(tracks.length>1&&k===jukeIdx)k=(k+1)%tracks.length;jukeIdx=k;const t=tracks[k];
+  route(it,it.media);it.media.src=urlOf(t.file);it.node.name='Jukebox: '+t.name;try{await it.media.play();playing.add(it);bumpOpen(t)}catch(e){toast('The browser blocked playback. Tap again.')}updateChip();toast('Now playing '+t.name+' from '+pathOf(t.parent).map(d=>d.name).join(' / '),2600)}
+function pinRow(it){const n=it.node;if(!n||!n.file||it.kind==='jukebox')return;const box=document.createElement('div');box.className='row';box.style.cssText='border-top:1px solid var(--line);margin-top:16px;padding-top:12px';
+  const b=document.createElement('button');const lab=()=>b.textContent=isPinned(n)?'Unpin from my study':'Pin to my study';lab();b.onclick=()=>{const on=togglePin(n);lab();toast(on?'Pinned. It now hangs in your study too; the file itself stays where it is.':'Unpinned from your study.')};box.append(b);
+  if(n.ref){const g=document.createElement('button');g.textContent='Show me where it really lives';g.onclick=()=>{closeInsp();startThread(n.ref);toast('Follow the gold thread to its real home.')};box.append(g)}
+  if(n.forgotten){const p=document.createElement('p');p.className='small';p.style.width='100%';p.textContent=`The oldest file in this palace. Nobody has changed it for ${ago(daysOf(n)).replace(' ago','')}.`;box.prepend(p)}
+  ib.append(box)}
+
 /* ---------- Ariadne's thread ---------- */
 let thread=null,flat=null;
 function flatten(){const out=[];const walk=d=>{for(const c of d.children){if(c.name==='.git')continue;out.push(c);if(c.kind==='dir'&&out.length<60000)walk(c)}};walk(root);return out}
@@ -820,10 +1046,12 @@ $('#fq').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#fres but
 /* ---------- navigation ---------- */
 async function go(dir,from){
   if(busy||!dir)return;
+  if(dir.study)dir.children=null;
   if(dir.lazy&&!dir.children){busy=true;try{await dir.lazy()}catch(e){busy=false;toast('Could not open that snapshot: '+(e.message||e),4200);return}busy=false}
   busy=true;$('#fade').classList.add('on');await sleep(260);if(replay&&replay.RP!==dir)replay=null;
   buildRoom(dir);yaw=0;pitch=0;pos.set(0,EYE,.2);
-  if(from&&!inPhotoBack(from)){const d=room.doors.find(x=>x.dir===from||x.dir.timeDir===from);if(d)pos.set(d.side*1.35,EYE,d.z)}
+  if(from&&!inPhotoBack(from)){const d=room.doors.find(x=>x.dir===from||x.dir.timeDir===from);if(d){if(d.side===0){pos.set(d.wx,EYE,.9)}else pos.set(d.side*1.35,EYE,d.z)}}
+  if(visitedTrail.at(-1)!==room.dir&&!room.dir.photo){visitedTrail.push(room.dir);if(visitedTrail.length>12)visitedTrail.shift()}
   await sleep(60);$('#fade').classList.remove('on');busy=false;setHum(room.theme==='backrooms');if(thread){thread.mesh=null;drawThread(true)}
   if(!coached){coached=true;setTimeout(()=>toast(coarse?'Walk into a door to enter it. Push the stick all the way to run. Tap the gold hint to open what you face.':'Walk into a door to enter it. Shift runs. Click things, or the gold hint, to open them.',5200),400)}}
 function setHum(on){if(!listener)return;const ctx=listener.context;if(on&&!hum){const g=ctx.createGain();g.gain.value=0;const o1=ctx.createOscillator(),o2=ctx.createOscillator();o1.frequency.value=100;o2.frequency.value=200;o2.type='sawtooth';
@@ -832,6 +1060,7 @@ function setHum(on){if(!listener)return;const ctx=listener.context;if(on&&!hum){
 function renderCrumbs(){const c=$('#crumbs');c.innerHTML='';for(const d of pathOf(room.dir)){const b=document.createElement('button');b.textContent=d.name;
   b.onclick=()=>{if(d!==room.dir)go(d,pathOf(room.dir).find(x=>x.parent===d))};c.append(b)}c.scrollLeft=c.scrollWidth}
 function tap(it){
+  if(it.kind==='jukebox'){jukeNext(it);return}
   if(it.kind==='mini'){if(it.dir!==room.dir)go(it.dir);else toast('You are here.');return}
   if(it.kind==='door')go(it.dir);else if(it.kind==='back')go(it.dir,room.dir);
   else if(it.kind==='vault')openTime(it.dir);
@@ -841,7 +1070,7 @@ function setRoot(r){if(!r)return;cutThread();setTimeout(()=>scanDups(r).then(g=>
 
 /* ---------- input ---------- */
 const keys={};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'){closeInsp();$('#menu').classList.remove('on');$('#find').classList.remove('on')}keys[e.key.toLowerCase()]=true});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'){closeMap();closeInsp();$('#menu').classList.remove('on');$('#find').classList.remove('on')}keys[e.key.toLowerCase()]=true});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('pagehide',()=>wearSave(room));
 addEventListener('blur',()=>{wearSave(room);for(const k in keys)keys[k]=false});
@@ -864,18 +1093,20 @@ function tapAt(x,y){if(busy||!room)return;const it=pick(x/innerWidth*2-1,-(y/inn
 
 /* ---------- loop ---------- */
 const hintEl=$('#hint');let frame=0,loading=0,last=performance.now();const verb=coarse?'Tap':'Click';
-const HINT={image:'to view',audio:'to play or stop',video:'to play on the TV',pdf:'to read',md:'to read',text:'to read',code:'to read',sticky:'to read',other:'for details',secret:'to see why it is sealed',door:'or walk in to enter',back:'or walk through to go back',vault:'or walk in to travel back in time',mini:'to jump to this hallway'};
+const HINT={image:'to view',audio:'to play or stop',video:'to play on the TV',pdf:'to read',md:'to read',text:'to read',code:'to read',sticky:'to read',other:'for details',secret:'to see why it is sealed',door:'or walk in to enter',back:'or walk through to go back',vault:'or walk in to travel back in time',jukebox:'for a random song from your palace',mini:'to jump to this hallway'};
 function step(dt){
-  if(!room||busy||insp.classList.contains('on')||$('#menu').classList.contains('on')||$('#find').classList.contains('on')||$('#recdlg').classList.contains('on'))return;
+  if(!room||busy||insp.classList.contains('on')||$('#menu').classList.contains('on')||$('#find').classList.contains('on')||$('#recdlg').classList.contains('on')||mapOpen)return;
   let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,s=(keys.d?1:0)-(keys.a?1:0)+joy.x;
   yaw+=((keys.arrowleft||keys.q?1:0)-(keys.arrowright||keys.e?1:0))*dt*2;
   const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}const sp=keys.shift||Math.hypot(joy.x,joy.y)>.93?6.5:3.2;
   const mx=-Math.sin(yaw)*f+Math.cos(yaw)*s,mz=-Math.cos(yaw)*f-Math.sin(yaw)*s;pos.x+=mx*sp*dt;pos.z+=mz*sp*dt;if(l>.05)wearAdd(room,pos.x,pos.z,Math.hypot(mx,mz)*sp*dt/CELL*.6);
   pos.x=Math.max(-HW+.45,Math.min(HW-.45,pos.x));pos.z=Math.max(-room.L+.6,Math.min(1.55,pos.z));
+  for(const sd of room.solids||[]){const dx=pos.x-sd.x,dz=pos.z-sd.z,d=Math.hypot(dx,dz);if(d<sd.r){const k=sd.r/Math.max(d,.001);pos.x=sd.x+dx*k;pos.z=sd.z+dz*k}}
   if(room.table){const dz=pos.z-room.table.z,d=Math.hypot(pos.x,dz),rr=1.2;if(d<rr){const k=rr/Math.max(d,.001);pos.x*=k;pos.z=room.table.z+dz*k}}
   for(const it of room.items)if(it.depth&&Math.abs(pos.z-it.z)<it.half+.3){const lim=HW-it.depth-.32;if(pos.x*it.side>lim)pos.x=it.side*lim}
   if(l>.05){for(const d of room.doors)if(Math.abs(pos.z-d.z)<.6&&pos.x*d.side>HW-.7&&mx*d.side>.45){if(d.kind==='vault'){pos.x=d.side*(HW-1.1);openTime(d.dir)}else go(d.dir);return}
-    if(room.back&&pos.z>1.3&&Math.abs(pos.x)<.8&&mz>.45)go(room.back.dir,room.dir)}}
+    if(room.back&&pos.z>1.3&&Math.abs(pos.x)<.8&&mz>.45)go(room.back.dir,room.dir);
+    if(room.wallDoors&&pos.z>1.3&&mz>.45)for(const d of room.wallDoors)if(Math.abs(pos.x-d.wx)<.55){go(d.dir);return}}}
 const tmpV=new THREE.Vector3();
 function findFocus(){const aim=pick(0,0);if(aim)return aim;const fx=-Math.sin(yaw),fz=-Math.cos(yaw);let best=null,bs=1e9;
   for(const it of room.back?[...room.items,room.back]:room.items){const dx=it.wx-pos.x,dz=it.z-pos.z,d=Math.hypot(dx,dz);if(d>4.2||d<.01)continue;const c=(dx*fx+dz*fz)/d;if(c<.35)continue;const sc=d*(2-c);if(sc<bs){bs=sc;best=it}}return best}
@@ -889,7 +1120,7 @@ function loop(now){
     if(frame%6===0){const it=busy||insp.classList.contains('on')?null:findFocus();if(it!==focus){focus=it;hintEl.classList.toggle('on',!!it);if(it)hintEl.innerHTML=`<b>${esc(it.kind==='back'?'Back to '+it.dir.name:it.node.name)}</b> · ${verb} here ${HINT[it.kind]||''}`}}
     if(focus){marker.visible=true;const wp=focus.group.getWorldPosition(tmpV);const inX=focus.side?-focus.side*.5:0,inZ=focus.side?0:-.3;marker.position.set(wp.x+inX,(focus.top||2.6)+.3+Math.sin(now/260)*.06,wp.z+inZ);marker.rotation.y=now/600}else marker.visible=false
     if(privRec&&frame%10===0)privSweep();
-    if(mix&&frame%3===0)mixStep();tickReplay(now,dt);tickPipes(now);tickDollhouse(now);
+    if(mix&&frame%3===0)mixStep();tickReplay(now,dt);tickPipes(now);tickDollhouse(now);tickTime(dt);tickExtras(now);
     for(const it of playing)if(it.an){const v=it.an.getAverageFrequency()/255;it.woof?.scale.setScalar(1+v*.5);it.ring?.material.color.setHSL(.11,.7,.25+v*.5)}
     if(frame%20===0&&room.wear&&room.wear.dirty)wearDraw(room);if(thread&&frame%15===0)drawThread(false);
     if(thread&&thread.bead&&thread.cur){thread.bead.position.copy(thread.cur.getPointAt((now/1400)%1))}if(frame%300===0)wearSave(room);
@@ -908,7 +1139,7 @@ addEventListener('drop',async e=>{e.preventDefault();const r=mkDir('Dropped');co
 $('#demoBtn').onclick=$('#demoBtn2').onclick=async()=>setRoot(await demoTree());
 $('#resortBtn').onclick=resortRoom;
 $('#dustChk').checked=dustOn;$('#dustChk').onchange=e=>{dustOn=e.target.checked;try{localStorage.setItem('fpopt:dust',dustOn?'on':'off')}catch(er){}if(room&&!room.photo){const p={x:pos.x,z:pos.z,y:yaw,pi:pitch};buildRoom(room.dir);pos.x=p.x;pos.z=p.z;yaw=p.y;pitch=p.pi}toast(dustOn?'Dust is back. Old files show their age.':'Dust off. Old files stay clean.')};
-$('#forgetBtn').onclick=()=>{let n=0;try{for(const k of Object.keys(localStorage))if(k.startsWith('fp:')){localStorage.removeItem(k);n++}}catch(e){}memSlots.clear();if(room&&room.wear){room.wear.a.fill(0);room.wear.unsaved=false;wearDraw(room)}$('#menu').classList.remove('on');toast(n?`Forgot ${n} saved entr${n===1?'y':'ies'}: footsteps and file spots. Nothing else was stored.`:'Nothing was stored in this browser.')};
+$('#forgetBtn').onclick=()=>{let n=0;try{for(const k of Object.keys(localStorage))if(k.startsWith('fp:')){localStorage.removeItem(k);n++}}catch(e){}memSlots.clear();if(room&&room.wear){room.wear.a.fill(0);room.wear.unsaved=false;wearDraw(room)}$('#menu').classList.remove('on');toast(n?`Forgot ${n} saved entr${n===1?'y':'ies'}: footsteps, file spots, study pins and how often you opened things. Nothing else was stored.`:'Nothing was stored in this browser.')};
 $('#menuBtn').onclick=()=>$('#menu').classList.add('on');$('#menuClose').onclick=()=>$('#menu').classList.remove('on');
 
 /* ---------- demo palace (all generated in the browser) ---------- */
@@ -947,21 +1178,23 @@ let demoCache=null;
 async function demoTree(){if(demoCache)return demoCache;toast('Painting the demo palace…',1200);
   const R=mkDir('Home'),add=(path,f)=>addFile(R,[...path.split('/').filter(Boolean),f.name],f);
   const pic=async(path,name,st,seed,w,h)=>add(path,new File([await paint(st,seed,w,h)],name,{type:'image/png'}));
-  add('',T('welcome.md',`# Welcome to File Palace\n\nEvery folder is a hallway and every file is something on the wall.\n\n## How to move\n- Phone: left stick to walk, drag to look\n- Desktop: WASD, drag the mouse, Shift to run\n- Walk into a door to enter a folder\n- The door behind you goes back up\n\n## What hangs where\n- Pictures are paintings\n- Sounds are speakers you can play\n- PDFs are posters you can read\n- Code runs on old terminals\n- Tiny files are sticky notes\n\n## Things that are alive\n- Old files gather dust and cobwebs; new ones glow\n- The floor wears where you walk most\n- **Find** draws a gold thread to any file\n- In **Music**, press Mix and walk: you are the DJ\n- In **Projects**, walk into the .git vault to travel back in time\n- In the time corridor, press **Replay history** and watch the ghosts\n- Open any painting and **step inside** it\n- In **Projects/src**, glowing cables show which file imports which\n\nAnd find node_modules. Good luck getting out.`));
+  add('',T('welcome.md',`# Welcome to File Palace\n\nEvery folder is a hallway and every file is something on the wall.\n\n## How to move\n- Phone: left stick to walk, drag to look\n- Desktop: WASD, drag the mouse, Shift to run\n- Walk into a door to enter a folder\n- The door behind you goes back up\n\n## What hangs where\n- Pictures are paintings\n- Sounds are speakers you can play\n- PDFs are posters you can read\n- Code runs on old terminals\n- Tiny files are sticky notes\n\n## Things that are alive\n- Old files gather dust and cobwebs; new ones glow\n- The floor wears where you walk most\n- **Find** draws a gold thread to any file\n- In **Music**, press Mix and walk: you are the DJ\n- In **Projects**, walk into the .git vault to travel back in time\n- In the time corridor, press **Replay history** and watch the ghosts\n- Open any painting and **step inside** it\n- In **Projects/src**, glowing cables show which file imports which\n- Every hall dresses for what it holds: gallery, lab, studio, library, vault, observatory\n- **Map** shows the whole palace; tap a hallway to open it up or go there\n- **Menu → Time slider** shows a hall as it was on an earlier date\n- Pin files to **Your study**, left of the entrance\n- And the other door by the entrance? Go and see.\n\nAnd find node_modules. Good luck getting out.`));
   for(const[i,nm]of['dawn-ridge.png','nebula-orbs.png','blocks.png','ringed-planet.png','silk-waves.png','harbour-sunset.png'].entries())await pic('Pictures',nm,i,40+i,i%3===1?480:640,i%3===1?640:480);
   for(const[i,nm]of['lake.png','night-sky.png','hills.png'].entries())await pic('Pictures/Vacation 2026',nm,[0,3,0][i],90+i);
   add('Music',wavFile('sunrise-pad.wav',8,pad));add('Music',wavFile('trance-arp.wav',60/138*8,arp));add('Music',wavFile('organ-chord.wav',6,organ));
   add('Documents',T('ideas.md',`# Ideas\n\n## File Palace v2\n- Hand gestures to grab paintings\n- Rooms remember where you left things\n- Search turns on a light trail to the file\n\n## Music\n- Space synth from planetary data\n- Organ piece in F\n- A speaker room where every wall is a different instrument\n\n## Someday\n- Walk through a whole hard drive with a friend in multiplayer`));
   add('Documents',makePdf('palace-manual.pdf','File Palace Manual',['# Getting around','Walk with the stick or WASD. Drag to look around.','Doors on the side walls lead into subfolders.','The door at the start of each hallway goes back up.','','# What you will find','Paintings for pictures, speakers for sounds, TVs for videos.','Posters for PDFs, pinned notes for Markdown, terminals for code.','Sticky notes for tiny text files, crates for everything else.','','# Memory palace','Each hallway keeps its own wall colour, so rooms become places.','People remember places far better than paths.']));
+  add('Documents',T('proposal-v1.md','# File Palace proposal\n\nA 3D file explorer. Folders are hallways.\n'.padEnd(400,' ')));add('Documents',T('proposal-v2.md','# File Palace proposal\n\nA 3D file explorer you walk through. Folders are hallways, files hang on the walls.\n'.padEnd(500,' ')));add('Documents',T('proposal-final.md','# File Palace proposal (final)\n\nWalk through your files. Dust, desire paths, a gold thread and a corridor of time.\n'.padEnd(600,' ')));
   add('Documents',T('budget.csv','month,rent,food,fun\njan,1650,520,180\nfeb,1650,480,240\nmar,1650,505,120\napr,1650,530,310\nmay,1650,470,200\njun,1650,515,260\njul,1650,540,330\naug,1650,495,150\nsep,1650,510,210\noct,1650,525,190\nnov,1650,500,175\ndec,1650,610,420\n'));
   add('Documents',T('shopping.txt','oat milk\ncoffee beans\nbatteries for the keyboard\nbasil'));
   add('Documents',T('notes.txt','Meeting notes\n\nThe 3D explorer idea started as a joke. Then it got a demo world.\n\nOpen questions:\n- Should huge folders become longer hallways or taller ones?\n- Could the Trash basement have a furnace that empties it?\n- Symlinks as portals once the browser can see them.\n'.repeat(2)));
   add('Projects',T('palace.js',`// File Palace core loop\nfunction step(dt) {\n  const f = input.forward, s = input.strafe;\n  pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * dt;\n  pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * dt;\n  for (const door of room.doors) {\n    if (near(door)) return enter(door.folder);\n  }\n}\n\nexport function hallwayLength(items) {\n  return 4 + Math.ceil(items / 2) * 3.2;\n}\n`));
   add('Projects',T('main.c',`#include <stdio.h>\n#include <dirent.h>\n#include "hall.h"\n\n/* print a folder as a hallway */\nint main(int argc, char **argv) {\n    DIR *d = opendir(argc > 1 ? argv[1] : ".");\n    struct dirent *e;\n    int side = 0;\n    if (!d) return 1;\n    while ((e = readdir(d))) {\n        printf("%s wall: %s\\n", side ? "right" : "left", e->d_name);\n        side ^= 1;\n    }\n    closedir(d);\n    return 0;\n}\n`));
   add('Projects',T('copper.asm',`; copper list: rainbow bars\n        section copper,data_c\ncopperlist:\n        dc.w    $0100,$0200     ; bplcon0\n        dc.w    $2c07,$fffe     ; wait line $2c\n        dc.w    $0180,$0f00     ; color00 red\n        dc.w    $3007,$fffe\n        dc.w    $0180,$0f80     ; orange\n        dc.w    $3407,$fffe\n        dc.w    $0180,$0ff0     ; yellow\n        dc.w    $3807,$fffe\n        dc.w    $0180,$00f0     ; green\n        dc.w    $ffff,$fffe     ; end\n`));
-  add('Projects/src',T('main.js',`// boots the palace\nimport { render } from './render.js';\nimport { readInput } from './input.js';\nimport { step } from '../palace.js';\n\nfunction frame(t) {\n  step(readInput());\n  render(t);\n  requestAnimationFrame(frame);\n}\nrequestAnimationFrame(frame);\n`));
+  add('Projects/src',T('main.js',`// boots the palace\nimport { render } from './render.js';\nimport { readInput } from './input.js';\nimport { step } from '../palace.js';\nimport { playChime } from './audio.js';\n\nfunction frame(t) {\n  step(readInput());\n  render(t);\n  requestAnimationFrame(frame);\n}\nrequestAnimationFrame(frame);\n`));
   add('Projects/src',T('render.js',`// draws hallways, paintings and doors\nimport { readInput } from './input.js';\nimport { hallwayLength } from '../palace.js';\n\nexport function render(t) {\n  const look = readInput().look;\n  drawHall(hallwayLength(12), look, t);\n}\n`));
   add('Projects/src',T('input.js',`// joystick, WASD and drag-to-look\nexport function readInput() {\n  return { forward: keys.w - keys.s, strafe: keys.d - keys.a, look: drag.delta() };\n}\n`.padEnd(300,' ')));
+  add('Projects/legacy',T('intro.asm',`; 1994 intro: sine scroller and copper bars\n        section code,code_c\nstart:  move.l  4.w,a6\n        jsr     -132(a6)        ; Forbid\n        lea     $dff000,a5\n        move.w  #$7fff,$96(a5)  ; DMA off\nloop:   btst    #6,$bfe001      ; left mouse?\n        bne.s   loop\n        rts\n`));add('Projects/legacy',T('scroller.asm',`; sine scroller\nscroll: move.w  pos,d0\n        addq.w  #2,d0\n        and.w   #$3ff,d0\n        move.w  d0,pos\n        rts\npos:    dc.w    0\n`.padEnd(300,' ')));
   add('Projects',T('hall.h',`/* hallway geometry */\n#define HALL_WIDTH 6\n#define DOOR_EVERY 3\nvoid print_hall(const char *dir);\n`.padEnd(280,' ')));
   add('Projects',T('config.json','{"theme":"night","fog":true}','application/json'));add('Projects',T('.env','PALACE_MODE=fun'));
   add('Projects/.git',T('HEAD','ref: refs/heads/main\n'));add('Projects/.git',T('config','[core]\n\tbare = false\n'));
@@ -977,10 +1210,14 @@ async function demoTree(){if(demoCache)return demoCache;toast('Painting the demo
   await pic('Downloads','meme-final-FINAL.png',4,8);add('Downloads',T('font.ttf','\0'.repeat(2000),'font/ttf'));
   add('Downloads',new File([R.children.find(c=>c.name==='Documents').children.find(c=>c.name==='palace-manual.pdf').file],'palace-manual (1).pdf',{type:'application/pdf'}));
   add('Downloads',new File([R.children.find(c=>c.name==='Pictures').children.find(c=>c.name==='blocks.png').file],'blocks-copy.png',{type:'image/png'}));
+  add('Research',T('orbits.md',`# Orbits\n\nNotes on sonifying planetary orbits.\n\n- Mercury: 88 days\n- Venus: 225 days\n- Earth: 365 days\n- Mars: 687 days\n\nIdea: map orbital period ratios to musical intervals.`));
+  add('Research',makePdf('sorting-networks.pdf','Sorting networks: notes',['# Open question','How many comparators does a 13-input sorting network need?','','# Approach','Search plus a proof that fewer cannot work.']));
+  add('Research',T('primes.txt','2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97\n'.repeat(6)));
+  add('Archives',T('photos-2019.zip','PK'.repeat(4000),'application/zip'));add('Archives',T('old-projects.tar.gz','\x1f\x8b'.repeat(2500),'application/gzip'));add('Archives',T('mail-backup.zip','PK'.repeat(1600),'application/zip'));
   add('Trash',T('old-draft.md',`# Old draft\n\nThis idea was thrown away.\n\nBut nothing in the trash is ever really gone until you empty it.`));add('Trash',T('untitled 3.txt','asdf'));await pic('Trash','blurry.png',1,99,320,240);
   const now=Date.now(),rA=rng(77),span=(a,b)=>now-(a+rA()*(b-a))*DAY;
-  const AGE={'Trash':[900,2200],'Downloads':[0,1.5],'Pictures':[40,1300],'Vacation 2026':[150,160],'Music':[0,500],'Documents':[3,900],'Projects':[1,40],'node_modules':[420,900]};
-  const FIX={'welcome.md':.2,'ideas.md':.5,'budget.csv':760,'shopping.txt':1.2,'notes.txt':300,'palace-manual.pdf':95,'organ-chord.wav':1600};
+  const AGE={'legacy':[11300,11600],'Archives':[1400,2600],'Research':[20,400],'Trash':[900,2200],'Downloads':[0,1.5],'Pictures':[40,1300],'Vacation 2026':[150,160],'Music':[0,500],'Documents':[3,900],'Projects':[1,40],'node_modules':[420,900]};
+  const FIX={'proposal-v1.md':200,'proposal-v2.md':90,'proposal-final.md':6,'welcome.md':.2,'ideas.md':.5,'budget.csv':760,'shopping.txt':1.2,'notes.txt':300,'palace-manual.pdf':95,'organ-chord.wav':1600};
   const stamp=(d,rngSpan)=>{for(const c of d.children){const sp=AGE[c.name]||rngSpan;if(c.kind==='dir'){stamp(c,sp);continue}
     const t=FIX[c.name]!==undefined?now-FIX[c.name]*DAY:span(sp[0],sp[1]);c.file=new File([c.file],c.name,{type:c.file.type,lastModified:t})}};
   stamp(R,[0,30]);
@@ -991,7 +1228,7 @@ async function demoTree(){if(demoCache)return demoCache;toast('Painting the demo
 (async()=>{try{await Promise.race([Promise.all(['600 30px Caveat','500 16px "JetBrains Mono"','600 46px Sora'].map(f=>document.fonts.load(f))),sleep(2500)])}catch(e){}
   root=await demoTree();buildRoom(root);pos.set(0,EYE,.2);scanDups(root).catch(e=>console.warn('dups',e))})();
 $('#demoBtn').onclick=()=>{ear();$('#intro').classList.remove('on');if(room&&!coached){coached=true;toast(coarse?'Walk into a door to enter it. Push the stick all the way to run. Tap the gold hint to open what you face.':'Walk into a door to enter it. Shift runs. Click things, or the gold hint, to open them.',5200)}};
-window.__fp={get storageKeys(){try{return Object.keys(localStorage).filter(k=>k.startsWith('fp:'))}catch(e){return[]}},recPrivate:v=>{privRec=v;if(v)privSweep();startRec()},scanDups:r=>scanDups(r),get dupState(){return dupState},get H(){return H},startRec:()=>startRec(),stopRec:()=>stopRec(),get replay(){return replay},get pipes(){return room&&room.pipes},stepInto:it=>stepInto(it),depsOf,setRoot:r=>setRoot(r),addFile,mkDir,startMix:()=>startMix(),get mixLevels(){return speakers().map(i=>i.node.name+':'+(i.mixLevel??-1).toFixed(2)).join(' ')},startThread:n=>startThread(n),get thread(){return thread},get focus(){return focus},go:d=>go(d),get room(){return room},get root(){return root},pos,setView:(y,p)=>{yaw=y;pitch=p},tap,pick};
+window.__fp={go2:(d,f)=>go(d,f),togglePin:n=>togglePin(n),pins:()=>pins(),timeSet:v=>timeSet(v),openTime2:()=>openTime2(),get timeT(){return timeT},openMap:()=>openMap(),get mapM(){return mapM},mapSelect:d=>mapSelect(d),mapGo:d=>mapGo(d),get mapExp(){return mapExp},mapRebuild:f=>mapRebuild(f),get storageKeys(){try{return Object.keys(localStorage).filter(k=>k.startsWith('fp:'))}catch(e){return[]}},recPrivate:v=>{privRec=v;if(v)privSweep();startRec()},scanDups:r=>scanDups(r),get dupState(){return dupState},get H(){return H},startRec:()=>startRec(),stopRec:()=>stopRec(),get replay(){return replay},get pipes(){return room&&room.pipes},stepInto:it=>stepInto(it),depsOf,setRoot:r=>setRoot(r),addFile,mkDir,startMix:()=>startMix(),get mixLevels(){return speakers().map(i=>i.node.name+':'+(i.mixLevel??-1).toFixed(2)).join(' ')},startThread:n=>startThread(n),get thread(){return thread},get focus(){return focus},go:d=>go(d),get room(){return room},get root(){return root},pos,setView:(y,p)=>{yaw=y;pitch=p},tap,pick};
 }
 </script>
 </body>

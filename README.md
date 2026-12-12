@@ -12,6 +12,12 @@ Open the page, press **Enter the demo palace**, or open a folder of your own. Ev
 - Step inside a landscape photo; mix the music room with your feet; glowing cables between code files that import each other
 - A holographic map table of the whole palace; duplicates hang in silver frames; big folders get tall ceilings
 - **Rec** films your walk, with private recording that blurs names and contents
+- Every hall dresses for what it holds: a gallery for photos, a computer lab for code, a recording studio for music, a library for documents, a vault for archives, an observatory for research
+- **Map**: a living miniature of the whole palace; tap a hallway to open its branches or go there, with your position, your recent trail and the gold thread's route
+- **Time slider** (Menu): see a hall as it was on an earlier date; in the git corridor, scrub through commits
+- Labelled cables: imports, identical files, versions of the same document, and broken imports as sparking stubs
+- **Your study**: pin any file there (nothing on disk moves), plus a shelf of what you open most
+- A door by the entrance you may not have noticed
 
 ## Controls
 
