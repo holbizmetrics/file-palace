@@ -38,6 +38,7 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 #count{font-size:13px;color:var(--dim);flex:none}
 @media(max-width:640px){#brand,#count{display:none}#acts .wide{display:none}}
 </style>
+<button id="leavePic" hidden>&larr; Leave the picture</button>
 <header id="top">
   <span id="brand">File Palace</span>
   <nav id="crumbs" aria-label="Current path"></nav>
@@ -152,6 +153,8 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 
 <style>
 #mapdlg{padding:10px}
+#leavePic[hidden]{display:none!important}
+#leavePic{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:30;padding:10px 18px;border-radius:999px;background:rgba(18,15,12,.82);border:1px solid #e0b155;color:#f3ece2;font-size:15px;min-height:44px}
 #mapbox{position:relative;width:min(1100px,100%);height:min(760px,100%);background:#0b0f16;border:1px solid var(--line);border-radius:20px;overflow:hidden}
 #mapcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #mapTop{position:absolute;top:10px;left:14px;right:10px;display:flex;align-items:center;gap:10px}
@@ -159,12 +162,17 @@ button:focus-visible,.btn:focus-within{outline:2px solid var(--brass);outline-of
 #mapcard{position:absolute;left:12px;right:12px;bottom:12px;max-width:520px;background:rgba(18,15,12,.86);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
 #mapcard h3{margin:0 0 4px;font-size:18px;overflow-wrap:anywhere}#mapcard p{margin:0 0 10px;color:var(--dim);font-size:14px}
 #mapcard .row{margin:0}
+#maplabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#maplabels span{position:absolute;left:0;top:0;padding:2px 7px;border-radius:7px;background:rgba(11,15,22,.78);border:1px solid rgba(127,214,255,.35);color:#d6f3ff;font-size:12px;white-space:nowrap;transform:translate(-50%,-100%);display:none}
+#maplabels span.top{font-size:13px;font-weight:600}
+#maplabels span.gold{border-color:#ffd27a;color:#ffe7b0}
 #maptip{position:absolute;pointer-events:none;padding:4px 8px;border-radius:8px;background:rgba(18,15,12,.9);font-size:13px;display:none;white-space:nowrap}
 </style>
 <div class="ov" id="mapdlg" role="dialog" aria-labelledby="mapT">
   <div id="mapbox">
     <canvas id="mapcv"></canvas>
     <div id="mapTop"><h2 id="mapT">Map of the palace</h2><button id="mapClose">Close</button></div>
+    <div id="maplabels" aria-hidden="true"></div>
     <div id="maptip"></div>
     <div id="mapcard"></div>
   </div>
@@ -840,7 +848,7 @@ function miniBuild(rootD,{expanded=new Set(),cur=null,route=null,hits=null}={}){
       const px=(c-(inRow-1)/2)*DX,pz=-len/2+.3-(r-(rows-1)/2)*ROWZ,py=(levels.length-1-depth)*D;m.position.set(px,py,pz);g.add(m);
       const ed=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:onPath||here?0xffd27a:0x9fe8ff,transparent:true,opacity:onPath||here?1:.5}));ed.position.copy(m.position);ed.userData.noHit=true;g.add(ed);
       if(d._mk&&!d._open){const plus=new THREE.Mesh(new THREE.SphereGeometry(.016,10,8),new THREE.MeshBasicMaterial({color:0x7fd6ff}));plus.position.set(px,py+.04,pz+len/2-.02);plus.userData.noHit=true;g.add(plus)}
-      m.userData.mini=d;if(hits)hits.push(m);boxes.set(d,{m,len,px,py,pz})})});
+      m.userData.mini=d;if(hits)hits.push(m);boxes.set(d,{m,len,px,py,pz,depth})})});
   const link=(pb,b,f)=>[pb.px,pb.py-.02,pb.pz+pb.len/2-f*pb.len,b.px,b.py+.02,b.pz+b.len/2];
   const pts=[],gold=[];for(const[d,b]of boxes){if(!d.parent||!boxes.has(d.parent))continue;const pb=boxes.get(d.parent),kids=sortKids(d.parent),i=Math.max(0,kids.indexOf(d)),f=(i+.5)/Math.max(1,kids.length);
     (curPath.has(d)&&curPath.has(d.parent)||routeSet.has(d)&&routeSet.has(d.parent)?gold:pts).push(...link(pb,b,f))}
@@ -848,7 +856,7 @@ function miniBuild(rootD,{expanded=new Set(),cur=null,route=null,hits=null}={}){
   lines(pts,0x7fd6ff,.35);lines(gold,0xffd27a,.95);
   const trail=[];for(const d of visitedTrail)if(boxes.has(d)){const b=boxes.get(d);trail.push(new THREE.Vector3(b.px,b.py+.05,b.pz))}
   if(trail.length>1){const tl=new THREE.Line(new THREE.BufferGeometry().setFromPoints(trail),new THREE.LineDashedMaterial({color:0xfff2c0,dashSize:.03,gapSize:.02,transparent:true,opacity:.8}));tl.computeLineDistances();tl.userData.noHit=true;g.add(tl)}
-  const bb=new THREE.Box3().setFromObject(g);return{g,boxes,levels,bb}}
+  const bb=new THREE.Box3().setFromObject(g);return{g,boxes,levels,bb,curPath,routeSet}}
 function buildDollhouse(rm){const hits=[];const M=miniBuild(rm.dir,{cur:rm.dir,route:thread?pathOf(thread.target.kind==='dir'?thread.target:thread.target.parent):null,hits});
   const sz=M.bb.getSize(new THREE.Vector3()),k=Math.min(2.2,1.7/Math.max(sz.x,sz.z,.01));M.g.scale.setScalar(k);const ctr=M.bb.getCenter(new THREE.Vector3());M.g.position.set(-ctr.x*k,.98-M.bb.min.y*k,-ctr.z*k);
   for(const m of hits){const d=m.userData.mini;m.userData.item={kind:'mini',node:d,dir:d,group:m};hitList.push(m)}
@@ -910,7 +918,7 @@ function openMap(){if(!root||!room)return;$('#mapdlg').classList.add('on');mapOp
 function closeMap(){mapOpen=false;$('#mapdlg').classList.remove('on')}
 function mapRebuild(fit){if(mapM){mapS.remove(mapM.g);mapM.g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}mapHits=[];
   const cur=pathOf(room.dir).filter(realDir).at(-1)||root;
-  mapM=miniBuild(root,{expanded:mapExp,cur,route:mapRoute(),hits:mapHits});mapS.add(mapM.g);
+  mapM=miniBuild(root,{expanded:mapExp,cur,route:mapRoute(),hits:mapHits});mapS.add(mapM.g);mapLabelsBuild(cur);
   if(fit){mapM.bb.getCenter(mapT);const sz=mapM.bb.getSize(new THREE.Vector3()),cv2=$('#mapcv'),asp=Math.max(.3,(cv2.clientWidth||1)/(cv2.clientHeight||1)),span=Math.max(sz.x/Math.min(1,asp),sz.z,sz.y*1.5);
     mapDist=Math.max(1.2,span/(2*Math.tan(Math.PI*45/360))*1.15+sz.y);mapT.y-=mapDist*.12}}
 function mapSelect(d){mapSel=d;const nd=(d.children||[]).filter(c=>c.kind==='dir').length,nf=(d.children||[]).length-nd,th=THEMENAME[themeOf(d)];
@@ -928,7 +936,25 @@ function mapLoop(now){if(!mapOpen)return;const cvs=$('#mapcv'),w=cvs.clientWidth
   if(mapAnim)mapAnim(now);if(!mapAnim&&!calm&&!mapDrag.id)mapYaw+=.0006;
   mapC.position.set(mapT.x+Math.sin(mapYaw)*Math.cos(mapPitch)*mapDist,mapT.y+Math.sin(mapPitch)*mapDist,mapT.z+Math.cos(mapYaw)*Math.cos(mapPitch)*mapDist);mapC.lookAt(mapT);
   if(mapSel&&mapM.boxes.get(mapSel)){const m=mapM.boxes.get(mapSel).m;m.scale.setScalar(1+(calm?.15:.15+.1*Math.sin(now/180)))}
-  mapR.render(mapS,mapC);requestAnimationFrame(mapLoop)}
+  mapR.render(mapS,mapC);mapLabelsDraw(w,h);requestAnimationFrame(mapLoop)}
+let mapLabs=[];
+function mapLabelsBuild(cur){const L=$('#maplabels');L.innerHTML='';mapLabs=[];
+  for(const[d,b]of mapM.boxes){const el=document.createElement('span');const fold=d._mk&&!d._open;el.textContent=d.name+(fold?' · '+d._mk:'');
+    const key=d===cur||mapM.curPath.has(d)||mapM.routeSet.has(d),top=b.depth<=1;if(top)el.classList.add('top');if(key)el.classList.add('gold');
+    L.append(el);mapLabs.push({d,b,el,always:key||top,pri:d===cur?0:key?1:top?2:3,w:0})}
+  for(const l of mapLabs){l.el.style.visibility='hidden';l.el.style.display='block'}for(const l of mapLabs)l.w=l.el.offsetWidth;for(const l of mapLabs){l.el.style.display='none';l.el.style.visibility=''}}
+const _lv=new THREE.Vector3(),_cp=new THREE.Vector3();
+function mapLabelsDraw(w,h){if(!mapLabs.length)return;mapC.getWorldPosition(_cp);const f=h/(2*Math.tan(Math.PI*45/360)),cand=[];
+  for(const l of mapLabs){const b=l.b;_lv.set(b.px,b.py+.03,b.pz);mapM.g.localToWorld(_lv);const dist=_lv.distanceTo(_cp);_lv.project(mapC);
+    l.vis=false;if(_lv.z>1||_lv.z<-1)continue;const x=(_lv.x+1)/2*w,y=(1-_lv.y)/2*h;if(x<-40||x>w+40||y<20||y>h+10)continue;
+    const slot=.12*f/Math.max(dist,.01);if(!l.always&&!(l.d===mapSel)&&slot<62)continue;l.x=x;l.y=y-4;l.z=dist;cand.push(l)}
+  cand.sort((a,b)=>(a.d===mapSel?-1:a.pri)-(b.d===mapSel?-1:b.pri)||a.z-b.z);const placed=[];
+  const hit=r=>placed.some(q=>r.x0<q.x1+3&&r.x1>q.x0-3&&r.y0<q.y1+2&&r.y1>q.y0-2);
+  for(const l of cand){if(!l.w)l.w=l.el.offsetWidth||l.el.textContent.length*7+16;let r=null;
+    for(const dy of[0,28,-24,52]){const t={x0:l.x-l.w/2,x1:l.x+l.w/2,y0:l.y-20+dy,y1:l.y+dy};if(!hit(t)){r=t;break}}
+    if(!r){if(l.d!==mapSel&&l.pri>0)continue;r={x0:l.x-l.w/2,x1:l.x+l.w/2,y0:l.y-20,y1:l.y}}
+    placed.push(r);l.vis=true;l.el.style.transform=`translate(${r.x0.toFixed(1)}px,${r.y0.toFixed(1)}px)`}
+  for(const l of mapLabs){const on=l.vis?'block':'none';if(l.el.style.display!==on)l.el.style.display=on}}
 const mapDrag={id:null,x:0,y:0,moved:0,pts:new Map(),pinch:0};
 const mapPick=(x,y)=>{const r=$('#mapcv').getBoundingClientRect(),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1),mapC);const hit=rc.intersectObjects(mapHits,false)[0];return hit?hit.object.userData.mini:null};
 $('#mapcv').addEventListener('pointerdown',e=>{mapDrag.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});$('#mapcv').setPointerCapture(e.pointerId);if(mapDrag.pts.size===1){mapDrag.id=e.pointerId;mapDrag.x=e.clientX;mapDrag.y=e.clientY;mapDrag.moved=0}else mapDrag.pinch=0});
@@ -941,7 +967,8 @@ $('#mapcv').addEventListener('pointermove',e=>{const pt=mapDrag.pts.get(e.pointe
 const mapUp=e=>{const had=mapDrag.pts.delete(e.pointerId);if(e.pointerId===mapDrag.id){mapDrag.id=null;if(had&&mapDrag.moved<8&&e.type==='pointerup'){const d=mapPick(e.clientX,e.clientY);if(d){mapSelect(d);if(d._mk&&!d._open){mapExp.add(d);mapRebuild(false);mapSelect(d)}}}}};
 $('#mapcv').addEventListener('pointerup',mapUp);$('#mapcv').addEventListener('pointercancel',mapUp);
 $('#mapcv').addEventListener('wheel',e=>{e.preventDefault();mapDist=Math.min(20,Math.max(.4,mapDist*(1+Math.sign(e.deltaY)*.12)))},{passive:false});
-$('#mapBtn').onclick=openMap;$('#mapClose').onclick=closeMap;
+$('#mapBtn').onclick=openMap;$('#leavePic').onclick=()=>{if(room&&room.photo&&room.dir.parent)go(room.dir.parent,room.dir)};
+$('#mapClose').onclick=closeMap;
 
 /* ---------- time slider: the palace as it was ---------- */
 let timeT=null,timeLo=0;
@@ -1051,6 +1078,7 @@ async function go(dir,from){
   busy=true;$('#fade').classList.add('on');await sleep(260);if(replay&&replay.RP!==dir)replay=null;
   buildRoom(dir);yaw=0;pitch=0;pos.set(0,EYE,.2);
   if(from&&!inPhotoBack(from)){const d=room.doors.find(x=>x.dir===from||x.dir.timeDir===from);if(d){if(d.side===0){pos.set(d.wx,EYE,.9)}else pos.set(d.side*1.35,EYE,d.z)}}
+  $('#leavePic').hidden=!room.photo;
   if(visitedTrail.at(-1)!==room.dir&&!room.dir.photo){visitedTrail.push(room.dir);if(visitedTrail.length>12)visitedTrail.shift()}
   await sleep(60);$('#fade').classList.remove('on');busy=false;setHum(room.theme==='backrooms');if(thread){thread.mesh=null;drawThread(true)}
   if(!coached){coached=true;setTimeout(()=>toast(coarse?'Walk into a door to enter it. Push the stick all the way to run. Tap the gold hint to open what you face.':'Walk into a door to enter it. Shift runs. Click things, or the gold hint, to open them.',5200),400)}}
